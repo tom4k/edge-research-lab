@@ -26,36 +26,38 @@ export const SiteFooter: React.FC = () => {
   return (
     <footer className="site-footer">
       <div>
-        <Link className="brand footer-brand" href="/" aria-label={`${s.labName} home`}>
-          <img
-            src="/images/logo.png"
-            alt={s.labName}
-            className="site-logo site-logo-dark"
-            style={{ height: '52px' }}
-          />
-          <img
-            src="/images/logo-light.png"
-            alt={s.labName}
-            className="site-logo site-logo-light"
-            style={{ height: '52px' }}
-          />
-        </Link>
-        <p>{s.description}</p>
-        <div className="footer-institution" style={{ marginTop: '14px' }}>
-          <a
-            href="https://www.iiitkottayam.ac.in/"
-            target="_blank"
-            rel="noopener noreferrer"
-            title="Indian Institute of Information Technology Kottayam"
-            aria-label="Indian Institute of Information Technology Kottayam"
-          >
+        <div className="footer-logos-row">
+          <Link className="brand footer-brand" href="/" aria-label={`${s.labName} home`}>
             <img
-              src="/images/iiitk-logo.png"
-              alt="Indian Institute of Information Technology Kottayam"
-              className="iiitk-footer-logo"
+              src="/images/logo.png"
+              alt={s.labName}
+              className="site-logo site-logo-dark"
+              style={{ height: '52px' }}
             />
-          </a>
+            <img
+              src="/images/logo-light.png"
+              alt={s.labName}
+              className="site-logo site-logo-light"
+              style={{ height: '52px' }}
+            />
+          </Link>
+          <div className="footer-institution">
+            <a
+              href="https://www.iiitkottayam.ac.in/"
+              target="_blank"
+              rel="noopener noreferrer"
+              title="Indian Institute of Information Technology Kottayam"
+              aria-label="Indian Institute of Information Technology Kottayam"
+            >
+              <img
+                src="/images/iiitk-logo.png"
+                alt="Indian Institute of Information Technology Kottayam"
+                className="iiitk-footer-logo"
+              />
+            </a>
+          </div>
         </div>
+        <p>{s.description}</p>
       </div>
 
       <div>
