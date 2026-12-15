@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { requireAdmin } from '@/lib/requireAdmin';
 import { revalidatePath } from 'next/cache';
 
 export const dynamic = 'force-dynamic';
@@ -149,6 +150,9 @@ async function fetchSerpApiScholarPublications(scholarUserId: string, apiKey: st
 }
 
 export async function POST(request: Request) {
+  const { response: denied } = await requireAdmin(request);
+  if (denied) return denied;
+
   try {
     const { personId, scholarUrl, personName } = await request.json();
 

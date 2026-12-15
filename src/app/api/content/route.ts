@@ -3,9 +3,26 @@ import { revalidatePath } from 'next/cache';
 import { prisma } from '@/lib/prisma';
 import { sql } from '@/lib/db';
 import { getLabData } from '@/lib/getLabData';
-import { LabData } from '@/lib/types';
+import { requireAdmin } from '@/lib/requireAdmin';
+import { LabData, Publication } from '@/lib/types';
 
 export const dynamic = 'force-dynamic';
+
+function toPublicationRow(pub: Publication) {
+  return {
+    title: pub.title,
+    authors: pub.authors,
+    venue: pub.venue,
+    year: pub.year,
+    type: pub.type || 'Journal',
+    doi: pub.doi || '',
+    url: pub.url || '',
+    featured: pub.featured || false,
+    isLabRelevant: pub.isLabRelevant ?? false,
+    externalId: pub.externalId || null,
+    personId: pub.personId || null
+  };
+}
 
 export async function GET() {
   const data = await getLabData();
@@ -13,6 +30,9 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
+  const { response: denied } = await requireAdmin(request);
+  if (denied) return denied;
+
   try {
     const body: LabData = await request.json();
     const hasDb = !!(process.env.DATABASE_URL || process.env.POSTGRES_PRISMA_URL);
@@ -140,24 +160,33 @@ export async function POST(request: Request) {
         where: { id: { notIn: incomingPubIds } }
       });
 
+      // createMany skips rows that already exist, so edits to those are written separately.
+      const existingPubs = await prisma.publication.findMany();
+      const existingById = new Map(existingPubs.map((pub) => [pub.id, pub]));
+      const changedPubs = publications
+        .map((pub) => ({ id: pub.id, data: toPublicationRow(pub) }))
+        .filter(({ id, data }) => {
+          const current = existingById.get(id);
+          return (
+            current &&
+            (Object.keys(data) as (keyof typeof data)[]).some(
+              (key) => (current[key] ?? '') !== (data[key] ?? '')
+            )
+          );
+        });
+      for (let i = 0; i < changedPubs.length; i += 50) {
+        await prisma.$transaction(
+          changedPubs.slice(i, i + 50).map(({ id, data }) =>
+            prisma.publication.update({ where: { id }, data })
+          )
+        );
+      }
+
       if (publications.length > 0) {
         for (let i = 0; i < publications.length; i += 50) {
           const chunk = publications.slice(i, i + 50);
           await prisma.publication.createMany({
-            data: chunk.map((pub) => ({
-              id: pub.id,
-              title: pub.title,
-              authors: pub.authors,
-              venue: pub.venue,
-              year: pub.year,
-              type: pub.type || 'Journal',
-              doi: pub.doi || '',
-              url: pub.url || '',
-              featured: pub.featured || false,
-              isLabRelevant: pub.isLabRelevant ?? false,
-              externalId: pub.externalId || null,
-              personId: pub.personId || null
-            })),
+            data: chunk.map((pub) => ({ id: pub.id, ...toPublicationRow(pub) })),
             skipDuplicates: true
           });
         }

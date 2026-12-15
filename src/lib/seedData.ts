@@ -1,25 +1,4 @@
-import { LabData, AdminUser } from './types';
-
-export const initialAdminUsers: (AdminUser & { passwordHash: string })[] = [
-  {
-    id: 'user-super-admin-01',
-    username: 'superadmin',
-    name: 'Lab Director (Super Admin)',
-    email: 'tomkurian.23phd21003@iiitkottayam.ac.in',
-    role: 'superadmin',
-    createdAt: '2026-01-01T00:00:00.000Z',
-    passwordHash: 'super123!' // In demo auth model verified via JWT API route
-  },
-  {
-    id: 'user-admin-01',
-    username: 'admin',
-    name: 'Lab Admin',
-    email: 'admin@example.edu',
-    role: 'admin',
-    createdAt: '2026-01-15T00:00:00.000Z',
-    passwordHash: 'admin123'
-  }
-];
+import { LabData } from './types';
 
 export const seedData: LabData = {
   settings: {

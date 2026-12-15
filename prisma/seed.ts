@@ -1,29 +1,31 @@
 import { PrismaClient } from '@prisma/client';
 import bcrypt from 'bcryptjs';
-import { initialAdminUsers, seedData } from '../src/lib/seedData';
+import { seedData } from '../src/lib/seedData';
 
 const prisma = new PrismaClient();
 
 async function main() {
-  console.log('Seeding Vercel Postgres Database with bcrypt hashed admin passwords...');
+  console.log('Seeding database...');
 
-  // Seed Admin Users
-  for (const user of initialAdminUsers) {
-    const salt = await bcrypt.genSalt(10);
-    const passwordHash = await bcrypt.hash(user.passwordHash, salt);
+  // The first Super Admin comes from the environment. Existing accounts are left unchanged.
+  if ((await prisma.adminUser.count()) === 0) {
+    const username = process.env.SEED_ADMIN_USERNAME?.trim().toLowerCase();
+    const email = process.env.SEED_ADMIN_EMAIL?.trim();
+    const password = process.env.SEED_ADMIN_PASSWORD;
 
-    await prisma.adminUser.upsert({
-      where: { username: user.username },
-      update: {
-        passwordHash
-      },
-      create: {
-        id: user.id,
-        username: user.username,
-        name: user.name,
-        email: user.email,
-        role: user.role,
-        passwordHash
+    if (!username || !email || !password || password.length < 10) {
+      throw new Error(
+        'No admin account exists. Set SEED_ADMIN_USERNAME, SEED_ADMIN_EMAIL and SEED_ADMIN_PASSWORD (10+ characters).'
+      );
+    }
+
+    await prisma.adminUser.create({
+      data: {
+        username,
+        name: 'Super Admin',
+        email,
+        role: 'superadmin',
+        passwordHash: await bcrypt.hash(password, 10)
       }
     });
   }
@@ -134,7 +136,7 @@ async function main() {
     });
   }
 
-  console.log('Database seeded successfully with hashed bcrypt passwords!');
+  console.log('Database seeded successfully.');
 }
 
 main()

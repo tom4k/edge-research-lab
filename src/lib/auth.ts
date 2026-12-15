@@ -1,13 +1,29 @@
 import { SignJWT, jwtVerify } from 'jose';
 import bcrypt from 'bcryptjs';
-import { AdminUser, UserRole } from './types';
-import { initialAdminUsers } from './seedData';
+import { prisma } from './prisma';
+import { UserRole } from './types';
 
-const JWT_SECRET = new TextEncoder().encode(
-  process.env.JWT_SECRET || 'edgesys-lab-super-secret-jwt-key-2026-vercel-ready'
-);
+// Server-only: never import this file from a client component.
 
-export interface JWTPayload {
+export const SESSION_COOKIE = 'edgesys_token';
+
+// This value was published in the repository, so it must never sign production sessions.
+const PUBLISHED_DEFAULT_SECRET = 'edgesys-lab-super-secret-jwt-key-2026-vercel-ready';
+
+export class AuthConfigError extends Error {}
+
+function getJwtSecret(): Uint8Array {
+  const secret = process.env.JWT_SECRET;
+  if (!secret || secret.length < 32) {
+    throw new AuthConfigError('JWT_SECRET is missing or shorter than 32 characters.');
+  }
+  if (secret === PUBLISHED_DEFAULT_SECRET && process.env.NODE_ENV === 'production') {
+    throw new AuthConfigError('JWT_SECRET is still the published default. Set a private value.');
+  }
+  return new TextEncoder().encode(secret);
+}
+
+export interface SessionUser {
   id: string;
   username: string;
   name: string;
@@ -16,64 +32,60 @@ export interface JWTPayload {
 }
 
 export async function hashPassword(password: string): Promise<string> {
-  const salt = await bcrypt.genSalt(10);
-  return bcrypt.hash(password, salt);
+  return bcrypt.hash(password, 10);
+}
+
+export function isBcryptHash(hash: string): boolean {
+  return /^\$2[aby]\$/.test(hash);
 }
 
 export async function verifyPassword(password: string, hash: string): Promise<boolean> {
-  if (!password || !hash || typeof password !== 'string' || typeof hash !== 'string') {
+  if (typeof password !== 'string' || typeof hash !== 'string' || !password || !hash) {
     return false;
   }
-  // If hash is plain-text (e.g. legacy/seed data before bcrypt migration), check direct match
-  if (!hash.startsWith('$2a$') && !hash.startsWith('$2b$') && !hash.startsWith('$2y$')) {
+  // Rows created before the bcrypt migration may hold plain text; login re-hashes them.
+  if (!isBcryptHash(hash)) {
     return password === hash;
   }
-  try {
-    return await bcrypt.compare(password, hash);
-  } catch {
-    return password === hash;
-  }
+  return bcrypt.compare(password, hash);
 }
 
-export async function signToken(payload: JWTPayload): Promise<string> {
-  return new SignJWT({ ...payload })
+export async function signToken(userId: string): Promise<string> {
+  return new SignJWT({})
     .setProtectedHeader({ alg: 'HS256' })
+    .setSubject(userId)
     .setIssuedAt()
     .setExpirationTime('24h')
-    .sign(JWT_SECRET);
+    .sign(getJwtSecret());
 }
 
-export async function verifyToken(token: string): Promise<JWTPayload | null> {
+/**
+ * Resolves the signed-in admin from the session cookie. The account is read from the
+ * database every time, so removing or demoting an admin takes effect immediately.
+ */
+export async function getSessionUser(request: Request): Promise<SessionUser | null> {
+  const cookieHeader = request.headers.get('cookie') || '';
+  const match = cookieHeader.match(new RegExp(`(?:^|;\\s*)${SESSION_COOKIE}=([^;]+)`));
+  if (!match) return null;
+
+  const secret = getJwtSecret();
+  let userId: string | undefined;
   try {
-    const { payload } = await jwtVerify(token, JWT_SECRET);
-    return payload as unknown as JWTPayload;
+    const { payload } = await jwtVerify(match[1], secret, { algorithms: ['HS256'] });
+    userId = payload.sub;
   } catch {
     return null;
   }
-}
+  if (!userId) return null;
 
-// In-memory / localStorage sync wrapper for admin user accounts
-export function getAdminUsersList(): (AdminUser & { passwordHash?: string })[] {
-  if (typeof window === 'undefined') {
-    return initialAdminUsers;
-  }
-  try {
-    const stored = localStorage.getItem('edgesys-admin-users-v1');
-    if (stored) {
-      return JSON.parse(stored);
-    }
-  } catch {
-    // fallback
-  }
-  return initialAdminUsers;
-}
+  const account = await prisma.adminUser.findUnique({ where: { id: userId } });
+  if (!account) return null;
 
-export function saveAdminUsersList(users: (AdminUser & { passwordHash?: string })[]): void {
-  if (typeof window !== 'undefined') {
-    try {
-      localStorage.setItem('edgesys-admin-users-v1', JSON.stringify(users));
-    } catch (e) {
-      console.error('Failed to save admin users to localStorage', e);
-    }
-  }
+  return {
+    id: account.id,
+    username: account.username,
+    name: account.name,
+    email: account.email,
+    role: account.role === 'superadmin' ? 'superadmin' : 'admin'
+  };
 }

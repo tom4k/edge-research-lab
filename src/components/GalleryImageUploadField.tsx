@@ -147,7 +147,7 @@ export function GalleryImageUploadField({ initialUrl = '', name = 'imageUrl' }: 
               📁 {imageUrl ? 'Change Photo' : 'Upload from Device'}
               <input
                 type="file"
-                accept="image/*"
+                accept="image/jpeg,image/png,image/webp,image/gif,image/avif"
                 onChange={handleFileSelect}
                 disabled={isUploading}
                 style={{ display: 'none' }}

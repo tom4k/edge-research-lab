@@ -1,17 +1,17 @@
 'use client';
 
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import { usePathname } from 'next/navigation';
 import { AdminUser, UserRole } from '@/lib/types';
-import { initialAdminUsers } from '@/lib/seedData';
-import { getAdminUsersList, saveAdminUsersList } from '@/lib/auth';
 import { useToast } from './ToastContext';
 
+type SessionUser = Omit<AdminUser, 'createdAt'>;
+
 interface AuthContextType {
-  user: AdminUser | null;
-  token: string | null;
+  user: SessionUser | null;
   isAuthenticated: boolean;
   isSuperAdmin: boolean;
-  usersList: (AdminUser & { passwordHash?: string })[];
+  usersList: AdminUser[];
   login: (username: string, password: string) => Promise<boolean>;
   logout: () => void;
   addAdminUser: (newUser: { username: string; name: string; email: string; role: UserRole; password: string }) => Promise<boolean>;
@@ -19,11 +19,8 @@ interface AuthContextType {
   removeAdminUser: (userId: string) => Promise<boolean>;
 }
 
-const AUTH_STORAGE_KEY = 'edgesys-admin-jwt-token';
-
 const AuthContext = createContext<AuthContextType>({
   user: null,
-  token: null,
   isAuthenticated: false,
   isSuperAdmin: false,
   usersList: [],
@@ -34,226 +31,129 @@ const AuthContext = createContext<AuthContextType>({
   removeAdminUser: async () => false
 });
 
+// The session lives in an httpOnly cookie, which the browser sends with each request.
+async function callApi(url: string, method: string, body?: unknown) {
+  const res = await fetch(url, {
+    method,
+    ...(body ? { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {})
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || 'Request failed');
+  return data;
+}
+
+const messageOf = (err: unknown) => (err instanceof Error ? err.message : 'Request failed');
+
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [user, setUser] = useState<AdminUser | null>(null);
-  const [token, setToken] = useState<string | null>(null);
-  const [usersList, setUsersList] = useState<(AdminUser & { passwordHash?: string })[]>([]);
+  const [user, setUser] = useState<SessionUser | null>(null);
+  const [usersList, setUsersList] = useState<AdminUser[]>([]);
   const { toast } = useToast();
+  const isAdminPage = !!usePathname()?.startsWith('/admin');
 
   useEffect(() => {
-    // Load users list
-    const loadedUsers = getAdminUsersList();
-    setUsersList(loadedUsers);
-
-    // Restore JWT session
-    const savedToken = sessionStorage.getItem(AUTH_STORAGE_KEY);
-    if (savedToken) {
-      fetch('/api/auth/me', {
-        headers: { Authorization: `Bearer ${savedToken}` }
-      })
-        .then((res) => res.json())
-        .then((data) => {
-          if (data.authenticated && data.user) {
-            setUser(data.user);
-            setToken(savedToken);
-          } else {
-            sessionStorage.removeItem(AUTH_STORAGE_KEY);
-          }
-        })
-        .catch(() => {
-          sessionStorage.removeItem(AUTH_STORAGE_KEY);
-        });
-    }
+    // Earlier versions kept admin accounts and tokens in browser storage.
+    try {
+      localStorage.removeItem('edgesys-admin-users-v1');
+      sessionStorage.removeItem('edgesys-admin-jwt-token');
+    } catch {}
   }, []);
 
-  const login = useCallback(
-    async (username: string, password: string): Promise<boolean> => {
-      try {
-        const currentUsersList = getAdminUsersList();
-        const res = await fetch('/api/auth/login', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            username,
-            password,
-            customUsers: currentUsersList
-          })
-        });
+  useEffect(() => {
+    if (!isAdminPage) return;
+    callApi('/api/auth/me', 'GET')
+      .then((data) => setUser(data.user))
+      .catch(() => setUser(null));
+  }, [isAdminPage]);
 
-        const data = await res.json();
-        if (res.ok && data.success && data.token) {
-          setToken(data.token);
-          setUser(data.user);
-          sessionStorage.setItem(AUTH_STORAGE_KEY, data.token);
-          toast(`Welcome back, ${data.user.name}`);
-          return true;
-        } else {
-          toast(data.error || 'Invalid credentials');
-          return false;
-        }
+  const isSuperAdmin = user?.role === 'superadmin';
+
+  useEffect(() => {
+    if (!isSuperAdmin) {
+      setUsersList([]);
+      return;
+    }
+    callApi('/api/auth/users', 'GET')
+      .then((data) => setUsersList(data.users))
+      .catch((err) => toast(messageOf(err)));
+  }, [isSuperAdmin, toast]);
+
+  const login = useCallback(
+    async (username: string, password: string) => {
+      try {
+        const data = await callApi('/api/auth/login', 'POST', { username, password });
+        setUser(data.user);
+        toast(`Welcome back, ${data.user.name}`);
+        return true;
       } catch (err) {
-        toast('Login network request failed');
+        toast(messageOf(err));
         return false;
       }
     },
     [toast]
   );
 
-  const logout = useCallback(() => {
-    setUser(null);
-    setToken(null);
-    sessionStorage.removeItem(AUTH_STORAGE_KEY);
-    toast('Signed out successfully');
+  const logout = useCallback(async () => {
+    try {
+      await callApi('/api/auth/logout', 'POST');
+      setUser(null);
+      toast('Signed out successfully');
+    } catch {
+      toast('Could not sign out. Please try again.');
+    }
   }, [toast]);
 
-  const addAdminUser = useCallback(
-    async (newUser: { username: string; name: string; email: string; role: UserRole; password: string }): Promise<boolean> => {
-      if (user?.role !== 'superadmin') {
-        toast('Only Super Admin can add new admin users');
-        return false;
-      }
-
+  const addAdminUser = useCallback<AuthContextType['addAdminUser']>(
+    async (newUser) => {
       try {
-        const res = await fetch('/api/auth/users', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${token}`
-          },
-          body: JSON.stringify(newUser)
-        });
-
-        const resData = await res.json();
-        if (res.ok && resData.success && resData.fullUserRecord) {
-          const updated = [...usersList, resData.fullUserRecord];
-          setUsersList(updated);
-          saveAdminUsersList(updated);
-          toast(`User ${newUser.username} created successfully`);
-          return true;
-        } else {
-          toast(resData.error || 'Failed to add user');
-          return false;
-        }
-      } catch (e) {
-        toast('Error creating admin user');
+        const data = await callApi('/api/auth/users', 'POST', newUser);
+        setUsersList((prev) => [...prev, data.user]);
+        toast(`User ${data.user.username} created successfully`);
+        return true;
+      } catch (err) {
+        toast(messageOf(err));
         return false;
       }
     },
-    [user, token, usersList, toast]
+    [toast]
   );
 
-  const updateAdminUser = useCallback(
-    async (
-      userId: string,
-      updatedFields: { name?: string; email?: string; role?: UserRole; password?: string }
-    ): Promise<boolean> => {
-      if (user?.role !== 'superadmin') {
-        toast('Only Super Admin can edit user roles & details');
-        return false;
-      }
-
-      if (updatedFields.role === 'admin') {
-        const targetUser = usersList.find((u) => u.id === userId);
-        if (targetUser?.role === 'superadmin') {
-          const superAdminCount = usersList.filter((u) => u.role === 'superadmin').length;
-          if (superAdminCount <= 1) {
-            toast('Cannot demote the only Super Admin account');
-            return false;
-          }
-        }
-      }
-
+  const updateAdminUser = useCallback<AuthContextType['updateAdminUser']>(
+    async (userId, updatedFields) => {
       try {
-        const res = await fetch('/api/auth/users', {
-          method: 'PUT',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${token}`
-          },
-          body: JSON.stringify({ id: userId, ...updatedFields })
-        });
-
-        const resData = await res.json();
-        if (res.ok && resData.success) {
-          const updated = usersList.map((u) => {
-            if (u.id === userId) {
-              return {
-                ...u,
-                ...(updatedFields.name ? { name: updatedFields.name } : {}),
-                ...(updatedFields.email ? { email: updatedFields.email } : {}),
-                ...(updatedFields.role ? { role: updatedFields.role } : {}),
-                ...(updatedFields.password ? { passwordHash: updatedFields.password } : {})
-              };
-            }
-            return u;
-          });
-          setUsersList(updated);
-          saveAdminUsersList(updated);
-
-          if (user && user.id === userId) {
-            setUser((prev) =>
-              prev
-                ? {
-                    ...prev,
-                    ...(updatedFields.name ? { name: updatedFields.name } : {}),
-                    ...(updatedFields.email ? { email: updatedFields.email } : {}),
-                    ...(updatedFields.role ? { role: updatedFields.role } : {})
-                  }
-                : null
-            );
-          }
-
-          toast('User updated successfully');
-          return true;
-        } else {
-          toast(resData.error || 'Failed to update user');
-          return false;
-        }
-      } catch (e) {
-        toast('Error updating user');
+        const data = await callApi('/api/auth/users', 'PUT', { id: userId, ...updatedFields });
+        setUsersList((prev) => prev.map((u) => (u.id === userId ? data.user : u)));
+        setUser((prev) => (prev?.id === userId ? data.user : prev));
+        toast('User updated successfully');
+        return true;
+      } catch (err) {
+        toast(messageOf(err));
         return false;
       }
     },
-    [user, token, usersList, toast]
+    [toast]
   );
 
-  const removeAdminUser = useCallback(
-    async (userId: string): Promise<boolean> => {
-      if (user?.role !== 'superadmin') {
-        toast('Only Super Admin can remove admin users');
+  const removeAdminUser = useCallback<AuthContextType['removeAdminUser']>(
+    async (userId) => {
+      try {
+        await callApi('/api/auth/users', 'DELETE', { id: userId });
+        setUsersList((prev) => prev.filter((u) => u.id !== userId));
+        toast('User removed successfully');
+        return true;
+      } catch (err) {
+        toast(messageOf(err));
         return false;
       }
-
-      if (userId === user.id) {
-        toast('Cannot remove your own logged-in account');
-        return false;
-      }
-
-      const targetUser = usersList.find((u) => u.id === userId);
-      if (targetUser?.role === 'superadmin') {
-        const superAdminCount = usersList.filter((u) => u.role === 'superadmin').length;
-        if (superAdminCount <= 1) {
-          toast('Cannot remove the only Super Admin account');
-          return false;
-        }
-      }
-
-      const updated = usersList.filter((u) => u.id !== userId);
-      setUsersList(updated);
-      saveAdminUsersList(updated);
-      toast(`User removed successfully`);
-      return true;
     },
-    [user, usersList, toast]
+    [toast]
   );
 
   return (
     <AuthContext.Provider
       value={{
         user,
-        token,
         isAuthenticated: !!user,
-        isSuperAdmin: user?.role === 'superadmin',
+        isSuperAdmin,
         usersList,
         login,
         logout,
