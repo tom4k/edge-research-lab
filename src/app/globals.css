@@ -708,3 +708,13 @@ input:checked + .slider:before { transform: translateX(22px); }
     .navigation-progress::after { width: 40%; animation: wait-sweep 1.1s ease-in-out infinite; }
   }
 }
+.applicant-sign-in { margin: 0; }
+.applicant-sign-in h2 { margin-top: 0; }
+.applicant-code { font-size: 24px; letter-spacing: .2em; }
+.applicant-sign-in-options { display: flex; flex-wrap: wrap; gap: 8px 24px; margin-bottom: 0; }
+.applicant-sign-in-options .text-button, .applicant-account .text-button { min-height: 44px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.text-button:disabled { color: var(--muted); text-decoration: none; cursor: default; }
+.applicant-account { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 24px; margin: 0 0 24px; overflow-wrap: anywhere; }
+.saved-document { display: flex; flex-wrap: wrap; align-items: center; gap: 0 16px; font-weight: 600; overflow-wrap: anywhere; }
+.saved-document .text-button { min-height: 44px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.recruitment-form input[readonly] { background: var(--surface-soft); }

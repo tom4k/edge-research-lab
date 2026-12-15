@@ -2,12 +2,20 @@ import { NextResponse } from 'next/server';
 import { issueSignedToken } from '@vercel/blob';
 import { handleUploadPresigned, HandleUploadPresignedBody } from '@vercel/blob/client';
 import { DOCUMENT_FIELDS, contentTypesFor } from '@/lib/recruitment';
+import { getApplicantEmail } from '@/lib/applicant';
+import { prisma } from '@/lib/prisma';
 import { getIntake, isUploadId, uploadPathFor } from '@/lib/recruitmentServer';
 import { FileTooLargeError, getPrivateStoreId, savePrivateFile, usesLocalFiles } from '@/lib/storage';
 
 export const dynamic = 'force-dynamic';
 
 const reject = (error: string, status = 400) => NextResponse.json({ error }, { status });
+
+/** Documents can only be added to the signed-in applicant's own unfinished application. */
+async function ownsUpload(request: Request, uploadId: string) {
+  const email = await getApplicantEmail(request);
+  return !!email && !!(await prisma.applicationDraft.findFirst({ where: { email, uploadId }, select: { email: true } }));
+}
 
 /** Institute server: stores one document, sent as the request body, in the private folder. */
 export async function PUT(request: Request) {
@@ -21,6 +29,7 @@ export async function PUT(request: Request) {
   if (!contentTypesFor(field).includes(request.headers.get('content-type') ?? '')) {
     return reject('This document has the wrong file type.');
   }
+  if (!(await ownsUpload(request, uploadId))) return reject('Please verify your email address again.', 401);
 
   try {
     const pathname = await savePrivateFile(uploadPathFor(uploadId, field), request.body, field.maxMb * 1024 * 1024);
@@ -50,6 +59,7 @@ export async function POST(request: Request) {
         if (!field || !isUploadId(uploadId) || pathname !== uploadPathFor(uploadId, field)) {
           throw new Error('Unexpected upload path');
         }
+        if (!(await ownsUpload(request, uploadId))) throw new Error('Not the applicant’s own application');
         const limits = {
           allowedContentTypes: contentTypesFor(field),
           maximumSizeInBytes: field.maxMb * 1024 * 1024,

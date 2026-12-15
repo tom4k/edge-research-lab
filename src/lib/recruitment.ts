@@ -84,6 +84,14 @@ export function readDetails(source: Record<string, unknown>): ApplicantDetails {
   };
 }
 
+const MAX_LENGTH = 200;
+
+/** Fields too long to be stored, even in an unfinished application. */
+export function findTooLong(d: ApplicantDetails): Partial<Record<keyof ApplicantDetails, string>> {
+  const keys = (Object.keys(d) as (keyof ApplicantDetails)[]).filter((key) => d[key].length > MAX_LENGTH);
+  return Object.fromEntries(keys.map((key) => [key, `Please use ${MAX_LENGTH} characters or fewer.`]));
+}
+
 /** Returns one message per invalid field, keyed by field name. */
 export function validateDetails(d: ApplicantDetails): Partial<Record<keyof ApplicantDetails, string>> {
   const errors: Partial<Record<keyof ApplicantDetails, string>> = {};
@@ -100,11 +108,26 @@ export function validateDetails(d: ApplicantDetails): Partial<Record<keyof Appli
   if (d.exam === 'Other' && !d.examOther) errors.examOther = 'Please enter the name of the exam.';
   if (!d.examDetails) errors.examDetails = 'Please enter the exam details.';
 
-  for (const key of Object.keys(d) as (keyof ApplicantDetails)[]) {
-    if (d[key].length > 200) errors[key] = 'Please use 200 characters or fewer.';
-  }
-  return errors;
+  return { ...errors, ...findTooLong(d) };
 }
+
+/** One plain address in lower case, or null. The same address always gives the same result. */
+export function normalizeEmail(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const email = value.trim().toLowerCase();
+  return email.length <= 200 && /^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(email) ? email : null;
+}
+
+export interface SavedFile {
+  pathname: string;
+  name: string;
+  size: number;
+}
+
+/** What an applicant sees after verifying their email address. */
+export type ApplicantView =
+  | { state: 'draft'; email: string; uploadId: string; version: number; saved: boolean; details: ApplicantDetails; files: Record<string, SavedFile> }
+  | { state: 'submitted'; email: string; id: string; name: string; post: string; submittedAt: string };
 
 export function isPastClosingDate(closesOn: string, now = Date.now()): boolean {
   return now > Date.parse(`${closesOn}T23:59:59.999+05:30`);

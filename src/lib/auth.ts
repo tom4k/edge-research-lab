@@ -15,7 +15,7 @@ const PUBLISHED_DEFAULT_SECRET = 'edgesys-lab-super-secret-jwt-key-2026-vercel-r
 
 export class AuthConfigError extends Error {}
 
-function getJwtSecret(): Uint8Array {
+export function getJwtSecret(): Uint8Array {
   const secret = process.env.JWT_SECRET;
   if (!secret || secret.length < 32) {
     throw new AuthConfigError('JWT_SECRET is missing or shorter than 32 characters.');
