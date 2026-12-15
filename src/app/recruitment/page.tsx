@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { PageGuard } from '@/components/PageGuard';
+import { PageHeading } from '@/components/PageHeading';
 import { RecruitmentForm } from '@/components/RecruitmentForm';
 import { ADVERTISEMENT_PDF, APPLICATION_FORM_PDF, formatClosingDate } from '@/lib/recruitment';
 import { getIntake } from '@/lib/recruitmentServer';
@@ -17,28 +18,39 @@ export default async function RecruitmentPage() {
 
   return (
     <PageGuard pageKey="recruitment" title="Recruitment">
-      <div className="page recruitment">
-        <section className="page-heading">
-          <span className="eyebrow">Recruitment · PULSE Lab</span>
-          <h1>JRF / SRF positions</h1>
-          <p>
-            ISRO RESPOND funded research project, sponsored by ISRO (Department of Space).{' '}
-            {state === 'closed' ? 'Applications are closed.' : <>Apply online by <strong>{closingDate}</strong>.</>}
+      <div className="recruitment">
+        <PageHeading title="JRF / SRF positions">
+          <p>ISRO RESPOND funded research project, sponsored by ISRO (Department of Space).</p>
+          <p style={{ margin: '12px 0 20px', color: 'var(--text)', fontWeight: 600 }}>
+            {state === 'closed' ? 'Applications are closed.' : `Apply online by ${closingDate}`}
           </p>
           <div className="hero-actions">
-            <a className="button" href="#apply">Apply online</a>
+            {state === 'open' && <a className="button" href="#apply">Apply online</a>}
             <a className="button button-secondary" href={ADVERTISEMENT_PDF} target="_blank">Advertisement (PDF)</a>
             <a className="button button-secondary" href={APPLICATION_FORM_PDF} target="_blank">Application form (PDF)</a>
           </div>
-          {settings.notice && <div className="recruitment-notice" role="note">{settings.notice}</div>}
+        </PageHeading>
+        {settings.notice && <div className="recruitment-notice" role="note">{settings.notice}</div>}
+
+        <section className="section">
+          <div className="posts">
+            <article className="post">
+              <h2>Junior Research Fellow (JRF)</h2>
+              <p className="pay">₹37,000</p>
+              <p>a month, plus 10% HRA. One post, up to 16 months.</p>
+            </article>
+            <article className="post">
+              <h2>Senior Research Fellow (SRF)</h2>
+              <p className="pay">₹42,000</p>
+              <p>a month, plus 10% HRA. One post, up to 15 months.</p>
+            </article>
+          </div>
         </section>
 
-        <section className="section section-tight" id="advertisement">
+        <section className="section" id="advertisement">
           <div className="section-heading">
-            <div>
-              <h2>Advertisement</h2>
-              <p>No. IIITK/01/12/2026/3104 · Dated 14.12.2026</p>
-            </div>
+            <h2>Advertisement</h2>
+            <p>No. IIITK/01/12/2026/3104 · Dated 14.12.2026</p>
           </div>
           <p>
             Applications are invited for the position of a <strong>Senior Research Fellow (SRF)</strong> and a{' '}
@@ -46,8 +58,6 @@ export default async function RecruitmentPage() {
             Department of Computer Science and Engineering, Indian Institute of Information Technology Kottayam.
           </p>
           <dl className="recruitment-facts">
-            <div><dt>Posts</dt><dd>Senior Research Fellow (SRF): one<br />Junior Research Fellow (JRF): one</dd></div>
-            <div><dt>Monthly fellowship</dt><dd>SRF: ₹42,000 + 10% HRA<br />JRF: ₹37,000 + 10% HRA</dd></div>
             <div><dt>Project</dt><dd>RES-VSSC-2025-010 – “AI-Powered Analytics Platform for Requalification of Avionics from Recovered Vehicle Stages”</dd></div>
             <div><dt>Research area</dt><dd>Artificial Intelligence and Data Analytics for the health assessment and requalification of avionics recovered from launch vehicle stages: large-scale telemetry data engineering (ETL pipelines), time-series anomaly detection and fault classification using Machine Learning and Deep Learning, computer vision–based inspection of hardware, Explainable AI with human-in-the-loop validation, and decision-support dashboards for requalification.</dd></div>
             <div><dt>Sponsoring agency</dt><dd>Indian Space Research Organisation (ISRO), Department of Space, under the RESPOND Programme (Sanction Order No. DS_2B-13012(2)/71/2026-Sec.2 dated 23.11.2026)</dd></div>
@@ -57,7 +67,7 @@ export default async function RecruitmentPage() {
           </dl>
         </section>
 
-        <section className="section section-tight" id="eligibility">
+        <section className="section" id="eligibility">
           <div className="section-heading"><h2>Eligibility</h2></div>
           <div className="grid grid-2">
             <div className="card">
@@ -85,7 +95,7 @@ export default async function RecruitmentPage() {
           </div>
         </section>
 
-        <section className="section section-tight" id="how-to-apply">
+        <section className="section" id="how-to-apply">
           <div className="section-heading"><h2>How to apply</h2></div>
           <ol>
             <li>Download the <a href={APPLICATION_FORM_PDF} target="_blank">application form</a>, fill it in completely and sign it.</li>
@@ -106,19 +116,19 @@ export default async function RecruitmentPage() {
           <p>For any queries, write to <a href="mailto:pulselab@iiitkottayam.ac.in">pulselab@iiitkottayam.ac.in</a>.</p>
           <div className="grid grid-2">
             <div className="card">
-              <span className="tag">Principal Investigator</span>
+              <span className="eyebrow">Principal Investigator</span>
               <h3>Dr. John Paul Martin</h3>
               <p>Assistant Professor, Department of CSE, IIIT Kottayam<br />Landline: 04822 202202<br />Mobile: +91 98950 66584<br />Email: <a href="mailto:johnpaul@iiitkottayam.ac.in">johnpaul@iiitkottayam.ac.in</a></p>
             </div>
             <div className="card">
-              <span className="tag">Co-Principal Investigator</span>
+              <span className="eyebrow">Co-Principal Investigator</span>
               <h3>Dr. Christina Terese Joseph</h3>
               <p>Assistant Professor, Department of CSE, IIIT Kottayam<br />Landline: 04822 202190<br />Email: <a href="mailto:christina@iiitkottayam.ac.in">christina@iiitkottayam.ac.in</a></p>
             </div>
           </div>
         </section>
 
-        <section className="section section-tight" id="apply">
+        <section className="section section-raised" id="apply">
           <div className="section-heading"><h2>Online application</h2></div>
           {state === 'open' && <RecruitmentForm />}
           {state === 'closed' && <div className="empty-state">Applications for these positions are closed.</div>}

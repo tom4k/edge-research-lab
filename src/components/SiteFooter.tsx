@@ -2,86 +2,51 @@
 
 import React from 'react';
 import Link from 'next/link';
-import { useData } from '@/context/DataContext';
-
 import { usePathname } from 'next/navigation';
+import { useData } from '@/context/DataContext';
+import { PulseLine } from '@/components/Brand';
+import { getNavItems } from '@/lib/navigation';
 
 export const SiteFooter: React.FC = () => {
   const pathname = usePathname();
   const { data } = useData();
 
-  if (pathname?.startsWith('/admin')) {
-    return null;
-  }
+  if (pathname?.startsWith('/admin')) return null;
   const s = data.settings;
-  const active = s.activePages || {
-    research: true,
-    people: true,
-    publications: true,
-    projects: true,
-    news: true,
-    contact: true
-  };
 
   return (
     <footer className="site-footer">
-      <div>
-        <div className="footer-logos-row">
-          <Link className="brand footer-brand" href="/" aria-label={`${s.labName} home`}>
-            <img
-              src="/images/logo.png"
-              alt={s.labName}
-              className="site-logo site-logo-dark"
-              style={{ height: '52px' }}
-            />
-            <img
-              src="/images/logo-light.png"
-              alt={s.labName}
-              className="site-logo site-logo-light"
-              style={{ height: '52px' }}
-            />
-          </Link>
-          <div className="footer-institution">
-            <a
-              href="https://www.iiitkottayam.ac.in/"
-              target="_blank"
-              rel="noopener noreferrer"
-              title="Indian Institute of Information Technology Kottayam"
-              aria-label="Indian Institute of Information Technology Kottayam"
-            >
-              <img
-                src="/images/iiitk-logo.png"
-                alt="Indian Institute of Information Technology Kottayam"
-                className="iiitk-footer-logo"
-              />
-            </a>
-          </div>
+      <div className="footer-top">
+        <Link className="footer-emblem" href="/" aria-label={`${s.labName} home`}>
+          <img src="/brand/emblem-h-reverse.svg" alt="PULSE, Pervasive Ubiquitous Learning Systems for Everyone" />
+        </Link>
+        <div className="footer-ask">
+          <p>Want to work with us, or study with us? Write and tell us what you are trying to do.</p>
+          <a className="button button-pulse" href={`mailto:${s.email}`}>Email the lab</a>
         </div>
-        <p>{s.description}</p>
       </div>
 
-      <div>
-        <h3>Explore</h3>
-        {active.research && <Link href="/research">Research areas</Link>}
-        {active.publications && <Link href="/publications">Publications</Link>}
-        {active.patents !== false && <Link href="/patents">Patents</Link>}
-        {active.gallery !== false && <Link href="/gallery">Gallery</Link>}
-        {active.projects && <Link href="/projects">Projects</Link>}
-        {active.people && <Link href="/people">People</Link>}
-        {active.news && <Link href="/news">News & Announcements</Link>}
-        {active.recruitment && <Link href="/recruitment">Recruitment</Link>}
-      </div>
+      <nav className="footer-links" aria-label="Footer">
+        {getNavItems(s.activePages).map((item) => (
+          <Link key={item.href} href={item.href}>{item.label}</Link>
+        ))}
+      </nav>
 
-      <div>
-        <h3>Connect</h3>
-        <a href={`mailto:${s.email}`}>{s.email}</a>
-        <span>{s.location}</span>
-        {active.contact && <Link href="/contact">Contact the lab</Link>}
-      </div>
+      <PulseLine />
 
-      <p className="copyright">
-        © {new Date().getFullYear()} {s.labName}. All rights reserved.
-      </p>
+      <div className="footer-base">
+        <p>
+          {s.description}
+          <br />
+          {s.location}
+          <br />
+          <a href={`mailto:${s.email}`}>{s.email}</a>
+        </p>
+        <a href="https://www.iiitkottayam.ac.in/" target="_blank" rel="noopener noreferrer">
+          <img src="/images/iiitk-logo.png" alt="Indian Institute of Information Technology Kottayam" className="iiitk-footer-logo" />
+        </a>
+        <p style={{ flexBasis: '100%', maxWidth: 'none' }}>© {new Date().getFullYear()} {s.labName}</p>
+      </div>
     </footer>
   );
 };

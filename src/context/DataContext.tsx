@@ -2,6 +2,7 @@
 
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import { LabData, PageVisibilityMap, LabSettings, Publication } from '@/lib/types';
+import { DEFAULT_THEME, clearVisitorTheme, visitorTheme, withThemeMark } from '@/lib/theme';
 import { seedData } from '@/lib/seedData';
 import { useToast } from './ToastContext';
 
@@ -94,15 +95,13 @@ export const DataProvider: React.FC<{ children: React.ReactNode; initialData?: L
       .catch(() => {});
   }, []);
 
-  // Synchronize document theme attributes with settings (dark by default)
+  // Show the visitor's own theme if they picked one, or the site's (light by default)
   useEffect(() => {
     if (typeof document !== 'undefined' && data?.settings) {
-      const mode = data.settings.themeMode || 'dark';
-      const preset = data.settings.themePreset || 'cyber-blue';
+      const mode = visitorTheme() || data.settings.themeMode || DEFAULT_THEME;
       document.documentElement.dataset.theme = mode;
-      document.documentElement.dataset.themePreset = preset;
     }
-  }, [data?.settings?.themeMode, data?.settings?.themePreset]);
+  }, [data?.settings?.themeMode]);
 
   // Each save sends the whole document, so saves run one at a time to keep the newest last.
   const saveQueue = useRef<Promise<void>>(Promise.resolve());
@@ -148,11 +147,16 @@ export const DataProvider: React.FC<{ children: React.ReactNode; initialData?: L
 
   const updateSettings = useCallback(
     (newSettings: Partial<LabSettings>) => {
+      // Setting the site's theme replaces this admin's own choice, so they see what visitors get.
+      if (newSettings.themeMode) {
+        clearVisitorTheme();
+        document.documentElement.dataset.theme = newSettings.themeMode;
+      }
       const updated = {
         ...data,
         settings: {
           ...data.settings,
-          ...newSettings,
+          ...withThemeMark(newSettings),
           activePages: {
             ...data.settings.activePages,
             ...(newSettings.activePages || {})
@@ -192,7 +196,9 @@ export const DataProvider: React.FC<{ children: React.ReactNode; initialData?: L
       item: Omit<NonNullable<LabData[K]>[number], 'id'>
     ) => {
       const id = `id-${Date.now()}-${Math.random().toString(36).substr(2, 6)}`;
-      const newItem = { ...item, id } as NonNullable<LabData[K]>[number];
+      // The home page news section orders papers and patents by the day they were added.
+      const added = collection === 'publications' || collection === 'patents' ? { addedAt: new Date().toISOString().slice(0, 10) } : {};
+      const newItem = { ...item, ...added, id } as NonNullable<LabData[K]>[number];
       const updatedList = [...((data[collection] as any[]) || []), newItem];
       const updatedData = { ...data, [collection]: updatedList };
       persist(updatedData, 'Item added successfully');

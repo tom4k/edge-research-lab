@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { revalidatePath } from 'next/cache';
 import { prisma } from '@/lib/prisma';
 import { sql } from '@/lib/db';
+import { DEFAULT_THEME } from '@/lib/theme';
 import { getLabData } from '@/lib/getLabData';
 import { requireAdmin } from '@/lib/requireAdmin';
 import { LabData, Publication } from '@/lib/types';
@@ -60,7 +61,7 @@ export async function POST(request: Request) {
           location: settings.location,
           website: settings.website,
           themePreset: settings.themePreset || 'cyber-blue',
-          themeMode: settings.themeMode || 'dark',
+          themeMode: settings.themeMode || DEFAULT_THEME,
           activePages: settings.activePages as any
         },
         create: {
@@ -77,7 +78,7 @@ export async function POST(request: Request) {
           location: settings.location,
           website: settings.website,
           themePreset: settings.themePreset || 'cyber-blue',
-          themeMode: settings.themeMode || 'dark',
+          themeMode: settings.themeMode || DEFAULT_THEME,
           activePages: settings.activePages as any
         }
       });

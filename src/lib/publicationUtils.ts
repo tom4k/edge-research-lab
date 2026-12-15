@@ -102,6 +102,7 @@ export function getUniqueLabPublications(publications: Publication[]): Publicati
     if (existing) {
       // Merge best fields from duplicates
       if (pub.featured) existing.featured = true;
+      if (pub.addedAt && (!existing.addedAt || pub.addedAt < existing.addedAt)) existing.addedAt = pub.addedAt;
       if (!existing.doi && pub.doi) existing.doi = pub.doi;
       if (!existing.url && pub.url) existing.url = pub.url;
       if (

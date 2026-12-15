@@ -5,7 +5,9 @@ import Link from 'next/link';
 import { useAuth } from '@/context/AuthContext';
 import { useData } from '@/context/DataContext';
 import { useToast } from '@/context/ToastContext';
+import { THEME_ICONS, iconFor } from '@/components/Brand';
 import { PageVisibilityMap, UserRole } from '@/lib/types';
+import { DEFAULT_THEME } from '@/lib/theme';
 import { seedData } from '@/lib/seedData';
 import { PersonImageUploadField } from '@/components/PersonImageUploadField';
 import { GalleryImageUploadField } from '@/components/GalleryImageUploadField';
@@ -21,19 +23,6 @@ export default function AdminPage() {
   const [passwordInput, setPasswordInput] = useState('');
 
   const [adminSection, setAdminSection] = useState<'dashboard' | 'pages' | 'users' | 'theme' | 'settings' | 'research' | 'people' | 'publications' | 'patents' | 'gallery' | 'projects' | 'news' | 'recruitment' | 'data'>('dashboard');
-
-  const themePresets = [
-    { id: 'cyber-blue', name: 'Cyber Edge Blue (Default)', primary: '#0d63ff', accent: '#13c8c2', navy: '#07152f' },
-    { id: 'emerald-green', name: 'Emerald Quantum Green', primary: '#059669', accent: '#10b981', navy: '#064e3b' },
-    { id: 'violet-nebula', name: 'Violet Nebula Purple', primary: '#8b5cf6', accent: '#f43f5e', navy: '#1e1b4b' },
-    { id: 'amber-gold', name: 'Amber Solar Gold', primary: '#d97706', accent: '#f59e0b', navy: '#1c1917' },
-    { id: 'ruby-crimson', name: 'Ruby Cyber Red', primary: '#e11d48', accent: '#fb7185', navy: '#1f0910' },
-    { id: 'midnight-cyan', name: 'Midnight Cyan Glass', primary: '#06b6d4', accent: '#38bdf8', navy: '#082f49' },
-    { id: 'forest-pine', name: 'Forest Pine Dark', primary: '#15803d', accent: '#84cc16', navy: '#052e16' },
-    { id: 'sunset-coral', name: 'Sunset Coral Warm', primary: '#f97316', accent: '#fbbf24', navy: '#2a0800' },
-    { id: 'mono-obsidian', name: 'Monochrome Obsidian', primary: '#38bdf8', accent: '#94a3b8', navy: '#090d16' },
-    { id: 'synth-indigo', name: 'Electric Indigo Synth', primary: '#4f46e5', accent: '#ec4899', navy: '#111827' }
-  ];
 
   // Modal State for CRUD
   const [editingItem, setEditingItem] = useState<{ collection: string; id?: string; data?: any } | null>(null);
@@ -160,18 +149,7 @@ export default function AdminPage() {
     <div className="page admin-shell">
       <aside className="admin-sidebar">
         <Link href="/" style={{ textDecoration: 'none', display: 'block', marginBottom: '16px' }} title="Visit Website">
-          <img
-            src="/images/logo.png"
-            alt="EdgeInt Lab"
-            className="site-logo site-logo-dark"
-            style={{ height: '42px' }}
-          />
-          <img
-            src="/images/logo-light.png"
-            alt="EdgeInt Lab"
-            className="site-logo site-logo-light"
-            style={{ height: '42px' }}
-          />
+          <img src="/brand/word-reverse.svg" alt="PULSE" style={{ width: '150px', display: 'block' }} />
         </Link>
         <div className="admin-user-profile">
           <strong>{user.name}</strong>
@@ -292,8 +270,8 @@ export default function AdminPage() {
               {(['research', 'people', 'publications', 'patents', 'gallery', 'projects', 'news', 'recruitment', 'contact'] as (keyof PageVisibilityMap)[]).map((key) => (
                 <div key={key} className="page-toggle-row">
                   <div className="page-toggle-info">
-                    <strong>{key} Page</strong>
-                    <span>Status: {activePages[key] ? 'Active (Visible on public site)' : 'Inactive (Hidden & Guarded)'}</span>
+                    <strong>{key === 'news' ? 'News section on the home page' : `${key} Page`}</strong>
+                    <span>Status: {activePages[key] ? 'Active (Visible on public site)' : key === 'news' ? 'Inactive (Hidden)' : 'Inactive (Hidden & Guarded)'}</span>
                   </div>
                   <label className="switch">
                     <input
@@ -415,15 +393,15 @@ export default function AdminPage() {
             <div className="admin-topbar">
               <div>
                 <span className="eyebrow">Design & Appearance</span>
-                <h1>Website Theme & Mode</h1>
+                <h1>Appearance</h1>
               </div>
             </div>
             <div className="admin-panel">
               {/* Theme Mode Toggle (Dark / Light) */}
-              <div style={{ marginBottom: '32px', paddingBottom: '28px', borderBottom: '1px solid var(--line)' }}>
+              <div>
                 <h3 style={{ margin: '0 0 8px 0', fontSize: '1.2rem' }}>Appearance Mode</h3>
                 <p style={{ margin: '0 0 20px 0', color: 'var(--muted)', fontSize: '0.95rem' }}>
-                  Choose whether the website operates in Dark Mode (default) or Light Mode for all visitors. The public theme toggle has been shifted here.
+                  Choose the theme visitors see first. They can switch it for themselves with the button in the site header.
                 </p>
 
                 <div className="grid grid-2" style={{ maxWidth: '680px' }}>
@@ -431,27 +409,27 @@ export default function AdminPage() {
                     className="card"
                     style={{
                       cursor: 'pointer',
-                      borderColor: (data.settings.themeMode || 'dark') === 'dark' ? 'var(--primary)' : 'var(--line)',
-                      borderWidth: (data.settings.themeMode || 'dark') === 'dark' ? '2px' : '1px',
-                      background: (data.settings.themeMode || 'dark') === 'dark' ? 'color-mix(in srgb, var(--primary) 10%, var(--surface))' : 'var(--surface)'
+                      borderColor: (data.settings.themeMode || DEFAULT_THEME) === 'light' ? 'var(--primary)' : 'var(--line)',
+                      borderWidth: (data.settings.themeMode || DEFAULT_THEME) === 'light' ? '2px' : '1px',
+                      background: (data.settings.themeMode || DEFAULT_THEME) === 'light' ? 'color-mix(in srgb, var(--primary) 10%, var(--surface))' : 'var(--surface)'
                     }}
-                    onClick={() => updateSettings({ themeMode: 'dark' })}
+                    onClick={() => updateSettings({ themeMode: 'light' })}
                   >
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
-                      <strong style={{ fontSize: '1.05rem' }}>🌙 Dark Mode</strong>
-                      {(data.settings.themeMode || 'dark') === 'dark' && (
-                        <span className="tag" style={{ background: 'var(--primary)', color: 'white' }}>Active Default</span>
+                      <strong style={{ fontSize: '1.05rem' }}>Light Mode</strong>
+                      {(data.settings.themeMode || DEFAULT_THEME) === 'light' && (
+                        <span className="tag" style={{ background: 'var(--primary)', color: 'white' }}>Active</span>
                       )}
                     </div>
                     <p style={{ fontSize: '0.88rem', color: 'var(--muted)', marginBottom: '14px' }}>
-                      Deep high-tech aesthetic with glowing accents. (Default)
+                      Navy text on a light background.
                     </p>
                     <button
                       type="button"
-                      className={`button button-small ${(data.settings.themeMode || 'dark') === 'dark' ? 'button-secondary' : 'button-outline'}`}
-                      disabled={(data.settings.themeMode || 'dark') === 'dark'}
+                      className={`button button-small ${(data.settings.themeMode || DEFAULT_THEME) === 'light' ? 'button-secondary' : 'button-outline'}`}
+                      disabled={(data.settings.themeMode || DEFAULT_THEME) === 'light'}
                     >
-                      {(data.settings.themeMode || 'dark') === 'dark' ? 'Currently Applied' : 'Set as Active'}
+                      {(data.settings.themeMode || DEFAULT_THEME) === 'light' ? 'Currently Applied' : 'Set as Active'}
                     </button>
                   </div>
 
@@ -459,73 +437,32 @@ export default function AdminPage() {
                     className="card"
                     style={{
                       cursor: 'pointer',
-                      borderColor: (data.settings.themeMode || 'dark') === 'light' ? 'var(--primary)' : 'var(--line)',
-                      borderWidth: (data.settings.themeMode || 'dark') === 'light' ? '2px' : '1px',
-                      background: (data.settings.themeMode || 'dark') === 'light' ? 'color-mix(in srgb, var(--primary) 10%, var(--surface))' : 'var(--surface)'
+                      borderColor: (data.settings.themeMode || DEFAULT_THEME) === 'dark' ? 'var(--primary)' : 'var(--line)',
+                      borderWidth: (data.settings.themeMode || DEFAULT_THEME) === 'dark' ? '2px' : '1px',
+                      background: (data.settings.themeMode || DEFAULT_THEME) === 'dark' ? 'color-mix(in srgb, var(--primary) 10%, var(--surface))' : 'var(--surface)'
                     }}
-                    onClick={() => updateSettings({ themeMode: 'light' })}
+                    onClick={() => updateSettings({ themeMode: 'dark' })}
                   >
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
-                      <strong style={{ fontSize: '1.05rem' }}>☀️ Light Mode</strong>
-                      {(data.settings.themeMode || 'dark') === 'light' && (
+                      <strong style={{ fontSize: '1.05rem' }}>Dark Mode</strong>
+                      {(data.settings.themeMode || DEFAULT_THEME) === 'dark' && (
                         <span className="tag" style={{ background: 'var(--primary)', color: 'white' }}>Active</span>
                       )}
                     </div>
                     <p style={{ fontSize: '0.88rem', color: 'var(--muted)', marginBottom: '14px' }}>
-                      Clean academic white background with sharp contrast and readable typography.
+                      White text on deep navy.
                     </p>
                     <button
                       type="button"
-                      className={`button button-small ${(data.settings.themeMode || 'dark') === 'light' ? 'button-secondary' : 'button-outline'}`}
-                      disabled={(data.settings.themeMode || 'dark') === 'light'}
+                      className={`button button-small ${(data.settings.themeMode || DEFAULT_THEME) === 'dark' ? 'button-secondary' : 'button-outline'}`}
+                      disabled={(data.settings.themeMode || DEFAULT_THEME) === 'dark'}
                     >
-                      {(data.settings.themeMode || 'dark') === 'light' ? 'Currently Applied' : 'Set as Active'}
+                      {(data.settings.themeMode || DEFAULT_THEME) === 'dark' ? 'Currently Applied' : 'Set as Active'}
                     </button>
                   </div>
                 </div>
               </div>
 
-              {/* Color Preset */}
-              <h3 style={{ margin: '0 0 8px 0', fontSize: '1.2rem' }}>Color Palette Preset</h3>
-              <p style={{ margin: '0 0 20px 0', color: 'var(--muted)', fontSize: '0.95rem' }}>
-                Select a site-wide color palette theme for the website. The chosen palette updates CSS variables globally across all pages for every visitor.
-              </p>
-
-              <div className="grid grid-2">
-                {themePresets.map((t) => {
-                  const isSelected = (data.settings.themePreset || 'cyber-blue') === t.id;
-                  return (
-                    <div
-                      key={t.id}
-                      className="card"
-                      style={{
-                        borderColor: isSelected ? 'var(--primary)' : 'var(--line)',
-                        borderWidth: isSelected ? '2px' : '1px',
-                        background: isSelected ? 'color-mix(in srgb, var(--primary) 8%, var(--surface))' : 'var(--surface)'
-                      }}
-                    >
-                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px' }}>
-                        <strong>{t.name}</strong>
-                        {isSelected && <span className="tag" style={{ background: 'var(--primary)', color: 'white' }}>Active Theme</span>}
-                      </div>
-
-                      <div style={{ display: 'flex', gap: '8px', marginBottom: '18px' }}>
-                        <div style={{ width: '36px', height: '36px', borderRadius: '8px', background: t.primary }} title={`Primary: ${t.primary}`} />
-                        <div style={{ width: '36px', height: '36px', borderRadius: '8px', background: t.accent }} title={`Accent: ${t.accent}`} />
-                        <div style={{ width: '36px', height: '36px', borderRadius: '8px', background: t.navy }} title={`Navy: ${t.navy}`} />
-                      </div>
-
-                      <button
-                        className={`button button-small ${isSelected ? 'button-secondary' : ''}`}
-                        disabled={isSelected}
-                        onClick={() => updateSettings({ themePreset: t.id })}
-                      >
-                        {isSelected ? 'Currently Applied' : 'Apply Theme'}
-                      </button>
-                    </div>
-                  );
-                })}
-              </div>
             </div>
           </div>
         )}
@@ -589,19 +526,9 @@ export default function AdminPage() {
               </div>
               <div className="field">
                 <label>Appearance Mode</label>
-                <select className="select" name="themeMode" defaultValue={data.settings.themeMode || 'dark'}>
-                  <option value="dark">Dark Mode (Default)</option>
-                  <option value="light">Light Mode</option>
-                </select>
-              </div>
-              <div className="field">
-                <label>Theme Preset</label>
-                <select className="select" name="themePreset" defaultValue={data.settings.themePreset || 'cyber-blue'}>
-                  {themePresets.map((t) => (
-                    <option key={t.id} value={t.id}>
-                      {t.name}
-                    </option>
-                  ))}
+                <select className="select" name="themeMode" defaultValue={data.settings.themeMode || DEFAULT_THEME}>
+                  <option value="light">Light Mode (Default)</option>
+                  <option value="dark">Dark Mode</option>
                 </select>
               </div>
               <div className="field span-2">
@@ -641,10 +568,18 @@ export default function AdminPage() {
                   className="button"
                   onClick={() => setEditingItem({ collection: adminSection, data: {} })}
                 >
-                  + Add {adminSection === 'people' ? 'Person' : adminSection === 'patents' ? 'Patent' : adminSection === 'gallery' ? 'Photo' : adminSection.slice(0, -1)}
+                  + Add {adminSection === 'people' ? 'Person' : adminSection === 'news' ? 'News Item' : adminSection === 'patents' ? 'Patent' : adminSection === 'gallery' ? 'Photo' : adminSection.slice(0, -1)}
                 </button>
               </div>
             </div>
+
+            {adminSection === 'news' && (
+              <p style={{ margin: '0 0 20px', maxWidth: '720px', color: 'var(--muted)' }}>
+                These items appear in the scrolling news section on the home page, with the latest one highlighted. Lab relevant papers
+                and patents from this year and last year are added there automatically, so you do not need to enter them here.
+                {!activePages.news && <strong style={{ display: 'block', marginTop: '8px', color: 'var(--warning)' }}>The news section is switched off. Turn it on under Page Activation.</strong>}
+              </p>
+            )}
 
             {(() => {
               const rawItems = ((data[adminSection as keyof typeof data] as any[]) || (adminSection === 'patents' ? (seedData.patents || []) : adminSection === 'gallery' ? (seedData.gallery || []) : [])) || [];
@@ -945,7 +880,7 @@ export default function AdminPage() {
                                       }).length;
                                       return (
                                         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem', alignItems: 'flex-start' }}>
-                                          <span className="tag" style={{ background: 'rgba(59, 130, 246, 0.2)', color: '#60a5fa' }}>
+                                          <span className="tag" style={{ background: 'var(--surface-soft)', color: 'var(--primary)' }}>
                                             📚 {pubCount} Papers
                                           </span>
                                           <div style={{ display: 'flex', gap: '0.35rem' }}>
@@ -1003,9 +938,9 @@ export default function AdminPage() {
                                     <button
                                       className={`button button-small ${item.isLabRelevant ? 'button-secondary' : 'button-outline'}`}
                                       style={{
-                                        background: item.isLabRelevant ? 'rgba(59, 130, 246, 0.2)' : 'transparent',
-                                        color: item.isLabRelevant ? '#60a5fa' : 'var(--muted)',
-                                        borderColor: item.isLabRelevant ? 'rgba(59, 130, 246, 0.4)' : 'var(--line)',
+                                        background: item.isLabRelevant ? 'var(--surface-soft)' : 'transparent',
+                                        color: item.isLabRelevant ? 'var(--primary)' : 'var(--muted)',
+                                        borderColor: item.isLabRelevant ? 'var(--primary)' : 'var(--line)',
                                         fontSize: '0.78rem'
                                       }}
                                       onClick={() => {
@@ -1453,20 +1388,9 @@ export default function AdminPage() {
                 <>
                   <div className="field span-2"><label>Research Area Title</label><input className="input" name="title" defaultValue={editingItem.data?.title || ''} required /></div>
                   <div className="field">
-                    <label>Badge Icon / Category</label>
-                    <select className="select" name="icon" defaultValue={editingItem.data?.icon || 'EI'}>
-                      <option value="EI">EI — Edge Intelligence</option>
-                      <option value="FD">FD — Fog & Distributed Computing</option>
-                      <option value="VE">VE — Vehicular Edge Computing</option>
-                      <option value="RO">RO — Resource Orchestration</option>
-                      <option value="UA">UA — UAV-Assisted Computing</option>
-                      <option value="CE">CE — Cloud–Edge Systems</option>
-                      <option value="AI">AI — Artificial Intelligence</option>
-                      <option value="ML">ML — TinyML / Machine Learning</option>
-                      <option value="5G">5G — 5G / 6G Edge Networks</option>
-                      <option value="IOT">IOT — Internet of Things</option>
-                      <option value="SEC">SEC — Security & Privacy</option>
-                      <option value="SYS">SYS — Embedded Systems</option>
+                    <label>Icon</label>
+                    <select className="select" name="icon" defaultValue={iconFor({ icon: editingItem.data?.icon || '' })}>
+                      {THEME_ICONS.map((name) => <option key={name}>{name}</option>)}
                     </select>
                   </div>
                   <div className="field span-2"><label>Description</label><textarea className="textarea" name="description" defaultValue={editingItem.data?.description || ''} required /></div>
@@ -1826,8 +1750,8 @@ export default function AdminPage() {
                       justifyContent: 'space-between',
                       gap: '1rem',
                       padding: '1rem',
-                      borderColor: pub.isLabRelevant ? 'rgba(59, 130, 246, 0.4)' : 'var(--line)',
-                      background: pub.isLabRelevant ? 'rgba(59, 130, 246, 0.05)' : 'var(--surface)'
+                      borderColor: pub.isLabRelevant ? 'var(--primary)' : 'var(--line)',
+                      background: pub.isLabRelevant ? 'var(--surface-soft)' : 'var(--surface)'
                     }}
                   >
                     <div style={{ flex: 1 }}>

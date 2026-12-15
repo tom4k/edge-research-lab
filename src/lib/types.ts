@@ -79,6 +79,8 @@ export interface Publication {
   isLabRelevant?: boolean;
   externalId?: string;
   personId?: string;
+  /** YYYY-MM-DD, set when the paper is added. */
+  addedAt?: string;
 }
 
 export interface Patent {
@@ -91,6 +93,8 @@ export interface Patent {
   status: 'Granted' | 'Filed' | 'Published' | 'Pending';
   summary?: string;
   url?: string;
+  /** YYYY-MM-DD, set when the patent is added. */
+  addedAt?: string;
 }
 
 export interface Project {
