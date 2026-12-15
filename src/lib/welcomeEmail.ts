@@ -5,7 +5,6 @@ import { getSiteUrl, isMailConfigured, sendMail } from './mailer';
 
 interface NewMember {
   id: string;
-  username: string;
   name: string;
   email: string;
   passwordHash: string;
@@ -22,7 +21,7 @@ export async function sendWelcomeEmail(account: NewMember): Promise<boolean> {
 
   try {
     const signInLink = new URL('/admin', siteUrl);
-    // The password itself is never emailed. The token follows "#", so it stays out of server logs.
+    // The token follows "#", so it stays out of server logs.
     const passwordLink = new URL('/admin/reset-password', siteUrl);
     passwordLink.hash = `token=${await signResetToken(account, `${WELCOME_LINK_DAYS}d`)}`;
 
@@ -31,7 +30,7 @@ export async function sendWelcomeEmail(account: NewMember): Promise<boolean> {
       'Welcome to PULSE Lab',
       `Hello ${account.name},\n\n` +
         `Welcome to PULSE Lab at IIIT Kottayam. We are glad to have you with us.\n\n` +
-        `You now have a login for the lab website. Your username is "${account.username}".\n\n` +
+        `You now have a login for the lab website. Sign in with this email address, ${account.email}.\n\n` +
         `1. Choose your password. This link works once, within ${WELCOME_LINK_DAYS} days:\n${passwordLink}\n\n` +
         `2. Sign in and ${account.personId ? 'update' : 'complete'} your profile:\n${signInLink}\n\n` +
         `Please have these ready: your photo, your Google Scholar link, your LinkedIn link and your research interests. ` +

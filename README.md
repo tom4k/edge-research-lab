@@ -72,9 +72,9 @@ Add, edit and remove other admins from **User Management** in the console.
 
 ## Lab Members
 
-A Super Admin creates the login under **User Management**, with the role **Lab Member**. Someone who is already on the People page gets linked to their entry. Anyone else creates their own profile at first sign-in and joins the People page when they save it. Photo, Google Scholar, LinkedIn and research interests are required. Each entry can have one login. Deleting the entry leaves the login without access, and the member cannot add themselves again unless a Super Admin allows it.
+A Super Admin adds a member under **User Management** with a name and an email address. If one People entry has that email address, the login is linked to it. Anyone else creates their own profile at first sign-in and joins the People page when they save it. The link and the role of any login can be changed under **Edit**. Photo, Google Scholar, LinkedIn and research interests are required. Each entry can have one login. Deleting the entry leaves the login without access, and the member cannot add themselves again unless a Super Admin allows it.
 
-Creating the login emails the member a welcome message with their username and a link to choose their own password. The link works once, within 7 days. The password that the Super Admin entered is not in the email. If the email cannot be sent, the login still exists and the console says so.
+Adding a member emails them a welcome message with a link to choose their password. The link works once, within 7 days. Until then the login has a random password that nobody knows. If the email cannot be sent, the login still exists and the console says so. The member can then use **Forgot password?**, or a Super Admin can set a password under **Edit**.
 
 Members can edit and delete the projects, patents and photos they added, and choose which of their own papers are lab relevant. They pick their designation and group when they create the profile. After that only an admin can change those. Their API routes are `/api/member/*`, `/api/upload` and `/api/publications/fetch`. Every other CMS route uses `requireAdmin`, which refuses them.
 

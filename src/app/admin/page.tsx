@@ -46,7 +46,7 @@ export default function AdminPage() {
   const [patentStatusFilter, setPatentStatusFilter] = useState('All');
   
   // Modal State for Adding User (Super Admin)
-  const [showAddUserModal, setShowAddUserModal] = useState(false);
+  const [addingAccount, setAddingAccount] = useState<'admin' | 'member' | null>(null);
   const [newUsername, setNewUsername] = useState('');
   const [newName, setNewName] = useState('');
   const [newEmail, setNewEmail] = useState('');
@@ -101,16 +101,15 @@ export default function AdminPage() {
     const form = new FormData(e.currentTarget);
     const success = await withAccountBusy('create', () =>
       addAdminUser({
-        username: newUsername,
         name: newName,
         email: newEmail,
-        role: form.get('role') as UserRole,
-        personId: form.get('personId') as string | null,
-        password: newPassword
+        ...(addingAccount === 'member'
+          ? { role: 'member' as const }
+          : { username: newUsername, password: newPassword, role: form.get('role') as UserRole })
       })
     );
     if (success) {
-      setShowAddUserModal(false);
+      setAddingAccount(null);
       setNewUsername('');
       setNewName('');
       setNewEmail('');
@@ -339,9 +338,14 @@ export default function AdminPage() {
                 <span className="eyebrow">JWT Credentials</span>
                 <h1>User Management</h1>
               </div>
-              <button className="button" onClick={() => setShowAddUserModal(true)}>
-                + Add User
-              </button>
+              <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
+                <button className="button button-outline" onClick={() => setAddingAccount('admin')}>
+                  + Add Admin
+                </button>
+                <button className="button" onClick={() => setAddingAccount('member')}>
+                  + Add Member
+                </button>
+              </div>
             </div>
 
             {(() => {
@@ -1323,58 +1327,60 @@ export default function AdminPage() {
       )}
 
       {/* MODAL FOR ADDING USER (SUPER ADMIN ONLY) */}
-      {showAddUserModal && (
-        <div className="modal-backdrop" onClick={() => setShowAddUserModal(false)}>
+      {addingAccount && (
+        <div className="modal-backdrop" onClick={() => setAddingAccount(null)}>
           <div className="modal" onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
-              <h2>Add New User</h2>
-              <button className="icon-button" onClick={() => setShowAddUserModal(false)}>
+              <h2>{addingAccount === 'member' ? 'Add Lab Member' : 'Add Admin'}</h2>
+              <button className="icon-button" onClick={() => setAddingAccount(null)}>
                 ×
               </button>
             </div>
             <form className="admin-form" onSubmit={handleCreateUser} style={{ marginTop: '20px' }}>
               <div className="field">
-                <label>Username</label>
-                <input
-                  className="input"
-                  required
-                  value={newUsername}
-                  onChange={(e) => setNewUsername(e.target.value)}
-                />
+                <label htmlFor="new-name">Full Name</label>
+                <input className="input" id="new-name" required value={newName} onChange={(e) => setNewName(e.target.value)} />
               </div>
               <div className="field">
-                <label>Full Name</label>
-                <input
-                  className="input"
-                  required
-                  value={newName}
-                  onChange={(e) => setNewName(e.target.value)}
-                />
+                <label htmlFor="new-email">Email</label>
+                <input className="input" id="new-email" type="email" required value={newEmail} onChange={(e) => setNewEmail(e.target.value)} />
               </div>
-              <div className="field">
-                <label>Email</label>
-                <input
-                  className="input"
-                  type="email"
-                  required
-                  value={newEmail}
-                  onChange={(e) => setNewEmail(e.target.value)}
-                />
-              </div>
-              <div className="field">
-                <label>Password</label>
-                <input
-                  className="input"
-                  type="password"
-                  required
-                  value={newPassword}
-                  onChange={(e) => setNewPassword(e.target.value)}
-                />
-              </div>
-              <AccountRoleFields people={data.people} users={usersList} />
+              {addingAccount === 'member' ? (
+                <p className="span-2" style={{ margin: 0, color: 'var(--muted)' }}>
+                  They get a welcome email with a link to choose a password and a request to complete their profile. If their
+                  email is already on the People page, the login is linked to that entry.
+                </p>
+              ) : (
+                <>
+                  <div className="field">
+                    <label htmlFor="new-username">Username</label>
+                    <input className="input" id="new-username" required value={newUsername} onChange={(e) => setNewUsername(e.target.value)} />
+                  </div>
+                  <div className="field">
+                    <label htmlFor="new-account-password">Password (at least 10 characters)</label>
+                    <input
+                      className="input"
+                      id="new-account-password"
+                      type="password"
+                      autoComplete="new-password"
+                      minLength={10}
+                      required
+                      value={newPassword}
+                      onChange={(e) => setNewPassword(e.target.value)}
+                    />
+                  </div>
+                  <div className="field span-2">
+                    <label htmlFor="new-role">Role</label>
+                    <select className="select" id="new-role" name="role" defaultValue="admin">
+                      <option value="admin">Admin (Content & Settings)</option>
+                      <option value="superadmin">Super Admin (Content + User Management)</option>
+                    </select>
+                  </div>
+                </>
+              )}
               <div className="span-2">
                 <BusyButton type="submit" busy={accountBusy === 'create'} busyLabel="Creating account…">
-                  Create Account
+                  {addingAccount === 'member' ? 'Add and Send Email' : 'Create Account'}
                 </BusyButton>
               </div>
             </form>

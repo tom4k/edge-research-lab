@@ -19,7 +19,8 @@ interface AuthContextType {
   logout: () => Promise<void>;
   /** Reads the signed-in account again, after something about it changed on the server. */
   refreshUser: () => Promise<void>;
-  addAdminUser: (newUser: { username: string; name: string; email: string; role: UserRole; personId?: string | null; password: string }) => Promise<boolean>;
+  /** A Lab Member needs only a name and an email. */
+  addAdminUser: (newUser: { name: string; email: string; role: UserRole; username?: string; password?: string }) => Promise<boolean>;
   updateAdminUser: (userId: string, updatedFields: { name?: string; email?: string; role?: UserRole; personId?: string | null; password?: string }) => Promise<boolean>;
   removeAdminUser: (userId: string) => Promise<boolean>;
 }
@@ -128,8 +129,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           data.welcomeEmailSent === undefined
             ? `User ${data.user.username} created successfully`
             : data.welcomeEmailSent
-              ? `User ${data.user.username} created. A welcome email is on its way to ${data.user.email}`
-              : `User ${data.user.username} created, but the welcome email could not be sent. Please give them their login yourself.`
+              ? `${data.user.name} added. A welcome email is on its way to ${data.user.email}`
+              : `${data.user.name} added, but the welcome email could not be sent. They can choose a password with "Forgot password?" once email works, or you can set one under Edit.`
         );
         return true;
       } catch (err) {
