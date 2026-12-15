@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { Prisma } from '@prisma/client';
-import { hashPassword } from '@/lib/auth';
+import { MIN_PASSWORD_LENGTH, hashPassword } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { requireAdmin } from '@/lib/requireAdmin';
 
@@ -16,7 +16,6 @@ const publicFields = {
   createdAt: true
 } as const;
 
-const MIN_PASSWORD_LENGTH = 10;
 const passwordTooShort = () =>
   NextResponse.json(
     { error: `Password must be at least ${MIN_PASSWORD_LENGTH} characters` },

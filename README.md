@@ -74,7 +74,16 @@ Add, edit and remove other admins from **User Management** in the console.
 - `DATABASE_URL`: PostgreSQL connection string.
 - `JWT_SECRET`: private key that signs admin sessions, at least 32 characters. Generate one with `openssl rand -base64 48`. Sign-in is disabled when it is missing.
 - `STORAGE_DIR`: absolute path of the folder for uploaded files, outside the app. `public/` holds site images, `private/` holds applicants' documents.
-- `SITE_URL`: public address of the site, used in notification emails.
+- `SITE_URL`: public address of the site, used in the links of emails. Password reset needs it, except on Vercel, where the deployment's own address is used.
+- `SMTP_USER`, `SMTP_PASSWORD`: mailbox that sends password reset emails (see below).
+
+## Password Reset Email
+
+**Forgot password?** on the sign-in page emails a link that works once and expires after 30 minutes. Each admin needs a real email address in **User Management**.
+
+The institute's mail is Google Workspace. Sign in to the sending mailbox, turn on 2-Step Verification, and create an app password at <https://myaccount.google.com/apppasswords>. Set `SMTP_USER` to the mailbox address and `SMTP_PASSWORD` to the app password without its spaces. The mailbox's normal password does not work.
+
+For another mail server, also set `SMTP_HOST` (default `smtp.gmail.com`) and `SMTP_PORT` (default `587`; `465` uses TLS from the start).
 
 ## JRF / SRF Recruitment
 

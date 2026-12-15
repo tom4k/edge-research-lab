@@ -1,4 +1,5 @@
-import { SignJWT, jwtVerify } from 'jose';
+import { createHmac } from 'node:crypto';
+import { SignJWT, decodeJwt, jwtVerify } from 'jose';
 import bcrypt from 'bcryptjs';
 import { prisma } from './prisma';
 import { UserRole } from './types';
@@ -6,6 +7,8 @@ import { UserRole } from './types';
 // Server-only: never import this file from a client component.
 
 export const SESSION_COOKIE = 'edgesys_token';
+export const MIN_PASSWORD_LENGTH = 10;
+export const RESET_LINK_MINUTES = 30;
 
 // This value was published in the repository, so it must never sign production sessions.
 const PUBLISHED_DEFAULT_SECRET = 'edgesys-lab-super-secret-jwt-key-2026-vercel-ready';
@@ -88,4 +91,55 @@ export async function getSessionUser(request: Request): Promise<SessionUser | nu
     email: account.email,
     role: account.role === 'superadmin' ? 'superadmin' : 'admin'
   };
+}
+
+interface ResetAccount {
+  id: string;
+  email: string;
+  passwordHash: string;
+}
+
+// The key depends on the current password, so a reset link stops working once the password
+// changes. That makes it single-use without storing tokens. It is also never a valid session.
+function getResetKey(account: ResetAccount): Uint8Array {
+  return createHmac('sha256', getJwtSecret())
+    .update(JSON.stringify(['password-reset', account.id, account.email, account.passwordHash]))
+    .digest();
+}
+
+export async function signResetToken(account: ResetAccount): Promise<string> {
+  return new SignJWT({})
+    .setProtectedHeader({ alg: 'HS256' })
+    .setSubject(account.id)
+    .setIssuedAt()
+    .setExpirationTime(`${RESET_LINK_MINUTES}m`)
+    .sign(getResetKey(account));
+}
+
+/** Sets the new password if the link is still valid. Returns false if it is expired, used or forged. */
+export async function resetPassword(token: string, password: string): Promise<boolean> {
+  let userId: string | undefined;
+  try {
+    userId = decodeJwt(token).sub;
+  } catch {
+    return false;
+  }
+  if (typeof userId !== 'string' || !userId) return false;
+
+  const account = await prisma.adminUser.findUnique({ where: { id: userId } });
+  if (!account) return false;
+
+  const key = getResetKey(account);
+  try {
+    await jwtVerify(token, key, { algorithms: ['HS256'] });
+  } catch {
+    return false;
+  }
+
+  // Matching the old hash lets only one of two simultaneous requests succeed.
+  const { count } = await prisma.adminUser.updateMany({
+    where: { id: account.id, passwordHash: account.passwordHash },
+    data: { passwordHash: await hashPassword(password) }
+  });
+  return count === 1;
 }
