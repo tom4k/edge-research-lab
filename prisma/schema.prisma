@@ -17,6 +17,8 @@ model AdminUser {
   /// The People entry a Lab Member may edit. Empty for admins.
   personId     String?  @unique @map("person_id")
   person       Person?  @relation(fields: [personId], references: [id], onDelete: SetNull)
+  /// Set for a new Lab Member without a People entry, and cleared once they create it. Deleting the entry does not set it again.
+  canCreateProfile Boolean @default(false) @map("can_create_profile")
   createdAt    DateTime @default(now()) @map("created_at")
 
   @@map("admin_users")

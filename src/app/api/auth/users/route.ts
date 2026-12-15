@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { Prisma } from '@prisma/client';
 import { MIN_PASSWORD_LENGTH, hashPassword } from '@/lib/auth';
-import { toRole } from '@/lib/roles';
+import { NEW_PROFILE, toRole } from '@/lib/roles';
 import { prisma } from '@/lib/prisma';
 import { requireAdmin } from '@/lib/requireAdmin';
 
@@ -15,6 +15,7 @@ const publicFields = {
   email: true,
   role: true,
   personId: true,
+  canCreateProfile: true,
   createdAt: true
 } as const;
 
@@ -47,6 +48,11 @@ const isKnownRole = (role: unknown) => role === 'superadmin' || role === 'admin'
 
 const profileRequired = () =>
   NextResponse.json({ error: 'Choose the People profile this Lab Member may edit' }, { status: 400 });
+
+const profileFields = (role: unknown, personId: string) =>
+  role === 'member' && personId !== NEW_PROFILE
+    ? { personId, canCreateProfile: false }
+    : { personId: null, canCreateProfile: role === 'member' };
 
 async function isLastSuperAdmin(id: string): Promise<boolean> {
   const others = await prisma.adminUser.count({ where: { role: 'superadmin', id: { not: id } } });
@@ -91,7 +97,7 @@ export async function POST(request: Request) {
         name: String(name).trim(),
         email: String(email).trim(),
         role: toRole(role),
-        personId: role === 'member' ? personId : null,
+        ...profileFields(role, personId),
         passwordHash: await hashPassword(String(password))
       },
       select: publicFields
@@ -120,12 +126,18 @@ export async function PUT(request: Request) {
       return NextResponse.json({ error: 'Cannot demote the only Super Admin account' }, { status: 400 });
     }
 
+    // The member may have created their profile while this form was open. Then the link stays.
+    const keepsProfile =
+      role === 'member' &&
+      personId === NEW_PROFILE &&
+      !!(await prisma.adminUser.findUnique({ where: { id } }))?.personId;
+
     const user = await prisma.adminUser.update({
       where: { id },
       data: {
         ...(name ? { name: String(name).trim() } : {}),
         ...(email ? { email: String(email).trim() } : {}),
-        ...(role ? { role: toRole(role), personId: role === 'member' ? personId : null } : {}),
+        ...(role ? { role: toRole(role), ...(keepsProfile ? {} : profileFields(role, personId)) } : {}),
         ...(password ? { passwordHash: await hashPassword(String(password)) } : {})
       },
       select: publicFields

@@ -17,6 +17,8 @@ interface AuthContextType {
   isLoadingUsers: boolean;
   login: (username: string, password: string) => Promise<boolean>;
   logout: () => Promise<void>;
+  /** Reads the signed-in account again, after something about it changed on the server. */
+  refreshUser: () => Promise<void>;
   addAdminUser: (newUser: { username: string; name: string; email: string; role: UserRole; personId?: string | null; password: string }) => Promise<boolean>;
   updateAdminUser: (userId: string, updatedFields: { name?: string; email?: string; role?: UserRole; personId?: string | null; password?: string }) => Promise<boolean>;
   removeAdminUser: (userId: string) => Promise<boolean>;
@@ -31,6 +33,7 @@ const AuthContext = createContext<AuthContextType>({
   isLoadingUsers: false,
   login: async () => false,
   logout: async () => {},
+  refreshUser: async () => {},
   addAdminUser: async () => false,
   updateAdminUser: async () => false,
   removeAdminUser: async () => false
@@ -72,6 +75,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       .catch(() => setUser(null))
       .finally(() => setIsCheckingSession(false));
   }, [isAdminPage]);
+
+  const refreshUser = useCallback(async () => {
+    setUser((await callApi('/api/auth/me', 'GET')).user);
+  }, []);
 
   const isSuperAdmin = user?.role === 'superadmin';
 
@@ -169,6 +176,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         isLoadingUsers,
         login,
         logout,
+        refreshUser,
         addAdminUser,
         updateAdminUser,
         removeAdminUser

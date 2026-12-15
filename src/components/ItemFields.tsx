@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import { DESIGNATIONS, GROUP_ORDER } from '@/lib/people';
 import { GalleryItem, Patent, Person, Project } from '@/lib/types';
 import { GalleryImageUploadField } from '@/components/GalleryImageUploadField';
 
@@ -25,6 +26,25 @@ export function readItemForm(form: HTMLFormElement, collection: string): any {
     values.title = values.caption || 'Gallery Photo';
   }
   return values;
+}
+
+export function DesignationFields({ item }: { item?: Partial<Person> }) {
+  return (
+    <>
+      <div className="field">
+        <label htmlFor="person-role">Role / Designation</label>
+        <select className="select" id="person-role" name="role" defaultValue={item?.role || 'Research Scholar'} required>
+          {DESIGNATIONS.map((designation) => <option key={designation}>{designation}</option>)}
+        </select>
+      </div>
+      <div className="field">
+        <label htmlFor="person-group">Group Affiliation</label>
+        <select className="select" id="person-group" name="group" defaultValue={item?.group || 'Researchers'} required>
+          {GROUP_ORDER.map((group) => <option key={group}>{group}</option>)}
+        </select>
+      </div>
+    </>
+  );
 }
 
 export function PatentFields({ item }: { item?: Partial<Patent> }) {

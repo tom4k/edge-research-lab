@@ -1,4 +1,5 @@
-import { GalleryItem, Patent, Person, Project } from './types';
+import { DESIGNATIONS, GROUP_ORDER } from './people';
+import { GalleryItem, Patent, Project } from './types';
 
 // Server-only checks for what a Lab Member sends. Only the fields listed here are ever saved.
 
@@ -41,21 +42,40 @@ function imageAddress(input: Input, key: string, label: string): string {
   return /^\/uploads\/[A-Za-z0-9][A-Za-z0-9._-]*$/.test(value) ? value : webAddress(input, key, label);
 }
 
-/** The member's own profile. Designation and group are left out: those are set by an admin. */
-export function parseProfile(input: Input): Pick<Person, 'name' | 'email' | 'interests' | 'image' | 'scholarUrl' | 'linkedin'> {
+/** The member's own profile. Designation and group are left out: after the profile exists, an admin sets those. */
+export function parseProfile(input: Input) {
   const email = text(input, 'email', 'Email', 254, true);
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new InvalidInputError('Email is not valid');
-  const linkedin = text(input, 'linkedin', 'LinkedIn', 300);
-  if (/^[a-z][a-z0-9+.-]*:/i.test(linkedin)) webAddress(input, 'linkedin', 'LinkedIn');
+
+  const image = imageAddress(input, 'image', 'Photo');
+  if (!image) throw new InvalidInputError('Add your photo');
+
+  const scholarUrl = webAddress(input, 'scholarUrl', 'Google Scholar link');
+  if (!/^https?:\/\/scholar\.google\.[a-z.]+\/citations\?(.*&)?user=[\w-]+/i.test(scholarUrl)) {
+    throw new InvalidInputError('Google Scholar link must look like https://scholar.google.com/citations?user=...');
+  }
+
+  const linkedin = text(input, 'linkedin', 'LinkedIn', 300, true);
+  if (!/^(https?:\/\/)?([a-z]+\.)?linkedin\.com\/[^\s]+$/i.test(linkedin) && !/^@?(in\/)?[\p{L}\p{N}_-]+\/?$/u.test(linkedin)) {
+    throw new InvalidInputError('LinkedIn must be a linkedin.com link or your LinkedIn handle');
+  }
+
   return {
     name: text(input, 'name', 'Name', 200, true),
     email,
-    interests: text(input, 'interests', 'Research interests', 1000),
-    image: imageAddress(input, 'image', 'Photo'),
-    scholarUrl: webAddress(input, 'scholarUrl', 'Google Scholar profile'),
+    interests: text(input, 'interests', 'Research interests', 1000, true),
+    image,
+    scholarUrl,
     linkedin
   };
 }
+
+/** A member's first profile, where they also give their designation and group. */
+export const parseNewProfile = (input: Input) => ({
+  ...parseProfile(input),
+  role: oneOf(input, 'role', 'Designation', DESIGNATIONS),
+  group: oneOf(input, 'group', 'Group', GROUP_ORDER)
+});
 
 export function parseProject(input: Input): Omit<Project, 'id'> {
   const tags = input.tags ?? [];

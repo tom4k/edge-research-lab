@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import { NEW_PROFILE } from '@/lib/roles';
 import { AdminUser, Person, UserRole } from '@/lib/types';
 
 /** Role of a login, and for a Lab Member the People profile it may edit. Submits `role` and `personId`. */
@@ -21,15 +22,22 @@ export function AccountRoleFields({ account, people, users }: { account?: AdminU
       {role === 'member' && (
         <div className="field span-2">
           <label htmlFor="account-person">Their People profile</label>
-          <select className="select" id="account-person" name="personId" defaultValue={account?.personId ?? ''} required>
-            <option value="" disabled>Choose a person</option>
+          <select
+            className="select"
+            id="account-person"
+            name="personId"
+            defaultValue={account?.personId ?? (!account || account.role !== 'member' || account.canCreateProfile ? NEW_PROFILE : '')}
+            required
+          >
+            <option value="" disabled>Their profile was deleted. Choose what happens next</option>
+            {!account?.personId && <option value={NEW_PROFILE}>They create it when they first sign in</option>}
             {people.map((person) => (
               <option key={person.id} value={person.id} disabled={taken.has(person.id)}>
                 {person.name} ({person.role}){taken.has(person.id) ? ', already has a login' : ''}
               </option>
             ))}
           </select>
-          <small style={{ color: 'var(--muted)' }}>Not in the list? Add them under People first.</small>
+          <small style={{ color: 'var(--muted)' }}>Already on the People page? Choose their entry, so they are not listed twice.</small>
         </div>
       )}
     </>
