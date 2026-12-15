@@ -215,18 +215,20 @@ export async function POST(request: Request) {
 
     // 6. Sync News Items
     if (Array.isArray(news)) {
-      await prisma.newsItem.deleteMany({});
-      for (const n of news) {
-        await prisma.newsItem.create({
-          data: {
+      // One transaction, so a failed save cannot leave the news list empty.
+      await prisma.$transaction([
+        prisma.newsItem.deleteMany({}),
+        prisma.newsItem.createMany({
+          data: news.map((n) => ({
             id: n.id,
             title: n.title,
             date: n.date,
             category: n.category || 'Lab Update',
-            summary: n.summary
-          }
-        });
-      }
+            summary: n.summary,
+            link: n.link || null
+          }))
+        })
+      ]);
     }
 
     // 7. Sync Patents

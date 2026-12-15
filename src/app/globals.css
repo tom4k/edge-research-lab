@@ -823,3 +823,36 @@ input:checked + .slider:before { transform: translateX(22px); }
   .admin-form .span-2 { grid-column: auto; }
   .admin-table { display: block; overflow-x: auto; }
 }
+
+/* Recruitment */
+.recruitment .page-heading h1 { font-size: clamp(2.4rem, 6vw, 4.4rem); }
+.recruitment .page-heading .hero-actions { margin-top: 26px; }
+.recruitment .section-tight { padding-top: 34px; padding-bottom: 34px; }
+.recruitment .section-heading { margin-bottom: 18px; }
+.recruitment .section-heading h2 { font-size: clamp(1.7rem, 3vw, 2.3rem); }
+.recruitment li { margin-bottom: 7px; }
+.recruitment ul, .recruitment ol { padding-left: 22px; }
+.recruitment .card { overflow-wrap: anywhere; }
+.recruitment .card:hover { transform: none; }
+.recruitment li a, .recruitment p a, .recruitment small a, .recruitment-facts a { color: var(--primary); text-decoration: underline; }
+.recruitment-notice { margin: 24px 0; padding: 14px 18px; max-width: 900px; border: 1px solid var(--line); border-left: 4px solid var(--warning); border-radius: 12px; background: var(--surface); white-space: pre-line; }
+.recruitment-facts { margin: 18px 0 0; border-top: 1px solid var(--line); }
+.recruitment-facts > div { display: grid; grid-template-columns: 210px 1fr; gap: 20px; padding: 13px 0; border-bottom: 1px solid var(--line); }
+.recruitment-facts dt { color: var(--muted); font-weight: 700; }
+.recruitment-facts dd { margin: 0; overflow-wrap: anywhere; }
+.recruitment-facts ul { margin: 0; padding-left: 18px; }
+.recruitment-form { padding: 30px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
+.recruitment-form fieldset { border: 0; padding: 0; margin: 0 0 30px; min-width: 0; }
+.recruitment-form legend { font-size: 1.1rem; font-weight: 800; padding: 0 0 12px; }
+.recruitment-form .field { align-content: start; }
+.recruitment-form small { color: var(--muted); }
+.recruitment-form [aria-invalid="true"] { border-color: var(--danger); }
+.recruitment-form .hero-actions { align-items: center; }
+.recruitment-declaration { display: flex; gap: 12px; align-items: flex-start; }
+.recruitment-declaration input { margin-top: 5px; }
+.field-required, .field-error { color: color-mix(in srgb, var(--danger) 70%, var(--text)); }
+.field-error { font-size: .86rem; font-weight: 600; }
+@media (max-width: 760px) {
+  .recruitment-form { padding: 20px; }
+  .recruitment-facts > div { grid-template-columns: 1fr; gap: 4px; }
+}

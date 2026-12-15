@@ -77,6 +77,16 @@ Add, edit and remove other admins from **User Management** in the console.
 - `DATABASE_URL`: PostgreSQL connection string.
 - `JWT_SECRET`: private key that signs admin sessions, at least 32 characters. Generate one with `openssl rand -base64 48`. Sign-in is disabled when it is missing.
 
+## JRF / SRF Recruitment
+
+`/recruitment` shows the advertisement and the application form. Admins review applications under **Recruitment** in the console, where they can also change the closing date. The page stays hidden until it is switched on in **Page Activation**.
+
+Setup, in this order:
+
+1. Run `prisma/sql/20261215_recruitment_and_news.sql` on the database before deploying.
+2. Create a second Vercel Blob store with **private** access and connect it with `vercel storage connect <store> --prefix RECRUITMENT_BLOB`, which sets `RECRUITMENT_BLOB_STORE_ID`. The form stays closed without it, because applicants' documents must never go to the public image store.
+3. Optional: to email the lab about each application, set `RESEND_API_KEY`, `RECRUITMENT_NOTIFY_FROM` (an address on a domain verified in Resend) and `RECRUITMENT_NOTIFY_TO`. The email contains no applicant details.
+
 ## Deploy to Vercel
 
 1. Push code to GitHub and import repository into Vercel.

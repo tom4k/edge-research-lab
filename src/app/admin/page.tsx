@@ -9,6 +9,7 @@ import { PageVisibilityMap, UserRole } from '@/lib/types';
 import { seedData } from '@/lib/seedData';
 import { PersonImageUploadField } from '@/components/PersonImageUploadField';
 import { GalleryImageUploadField } from '@/components/GalleryImageUploadField';
+import { RecruitmentAdmin } from '@/components/RecruitmentAdmin';
 import { getUniqueLabPublications, formatLinkedInUrl } from '@/lib/publicationUtils';
 
 export default function AdminPage() {
@@ -19,7 +20,7 @@ export default function AdminPage() {
   const [usernameInput, setUsernameInput] = useState('');
   const [passwordInput, setPasswordInput] = useState('');
 
-  const [adminSection, setAdminSection] = useState<'dashboard' | 'pages' | 'users' | 'theme' | 'settings' | 'research' | 'people' | 'publications' | 'patents' | 'gallery' | 'projects' | 'news' | 'data'>('dashboard');
+  const [adminSection, setAdminSection] = useState<'dashboard' | 'pages' | 'users' | 'theme' | 'settings' | 'research' | 'people' | 'publications' | 'patents' | 'gallery' | 'projects' | 'news' | 'recruitment' | 'data'>('dashboard');
 
   const themePresets = [
     { id: 'cyber-blue', name: 'Cyber Edge Blue (Default)', primary: '#0d63ff', accent: '#13c8c2', navy: '#07152f' },
@@ -216,7 +217,10 @@ export default function AdminPage() {
             Projects
           </button>
           <button className={adminSection === 'news' ? 'active' : ''} onClick={() => setAdminSection('news')}>
-            News & Events
+            News & Announcements
+          </button>
+          <button className={adminSection === 'recruitment' ? 'active' : ''} onClick={() => setAdminSection('recruitment')}>
+            Recruitment
           </button>
           <button className={adminSection === 'data' ? 'active' : ''} onClick={() => setAdminSection('data')}>
             Import / Export
@@ -285,7 +289,7 @@ export default function AdminPage() {
                 Toggle pages on or off. Deactivated pages will hide from the header & footer navigation and display an offline guard notice if visited directly.
               </p>
 
-              {(['research', 'people', 'publications', 'patents', 'gallery', 'projects', 'news', 'contact'] as (keyof PageVisibilityMap)[]).map((key) => (
+              {(['research', 'people', 'publications', 'patents', 'gallery', 'projects', 'news', 'recruitment', 'contact'] as (keyof PageVisibilityMap)[]).map((key) => (
                 <div key={key} className="page-toggle-row">
                   <div className="page-toggle-info">
                     <strong>{key} Page</strong>
@@ -612,6 +616,8 @@ export default function AdminPage() {
             </form>
           </div>
         )}
+
+        {adminSection === 'recruitment' && <RecruitmentAdmin />}
 
         {/* COLLECTION CRUD SECTIONS (RESEARCH, PEOPLE, PUBLICATIONS, PATENTS, GALLERY, PROJECTS, NEWS) */}
         {['research', 'people', 'publications', 'patents', 'gallery', 'projects', 'news'].includes(adminSection) && (
@@ -1711,6 +1717,7 @@ export default function AdminPage() {
                   <div className="field">
                     <label>Category</label>
                     <select className="select" name="category" defaultValue={editingItem.data?.category || 'Lab Update'} required>
+                      <option value="Announcement">Announcement</option>
                       <option value="Lab Update">Lab Update</option>
                       <option value="Publication">Publication</option>
                       <option value="Presentation">Presentation / Talk</option>
@@ -1720,6 +1727,17 @@ export default function AdminPage() {
                     </select>
                   </div>
                   <div className="field span-2"><label>Summary & Highlights</label><textarea className="textarea" name="summary" defaultValue={editingItem.data?.summary || ''} required /></div>
+                  <div className="field span-2">
+                    <label>Link (optional)</label>
+                    <input
+                      className="input"
+                      name="link"
+                      defaultValue={editingItem.data?.link || ''}
+                      pattern="(/|https?://).*"
+                      title="Start with / for a page on this site, or with https://"
+                      placeholder="/recruitment or https://..."
+                    />
+                  </div>
                 </>
               )}
 
