@@ -5,11 +5,10 @@ import Link from 'next/link';
 import { useData } from '@/context/DataContext';
 import { PageGuard } from '@/components/PageGuard';
 import { PersonPublicationsModal } from '@/components/PersonPublicationsModal';
+import { compareGroups } from '@/lib/people';
 import { PersonCard } from '@/components/PersonCard';
 import { PeopleOrbit } from '@/components/PeopleOrbit';
 import { Person } from '@/lib/types';
-
-const GROUP_ORDER = ['Faculty', 'Researchers', 'Project Staff', 'Students', 'Alumni'];
 
 export default function PeoplePage() {
   const { data } = useData();
@@ -18,8 +17,7 @@ export default function PeoplePage() {
   const [modalPerson, setModalPerson] = useState<Person | null>(null);
 
   const groups = useMemo(() => {
-    const order = (group: string) => (GROUP_ORDER.indexOf(group) + 1) || GROUP_ORDER.length;
-    return ['All', ...Array.from(new Set(data.people.map((p) => p.group))).sort((a, b) => order(a) - order(b))];
+    return ['All', ...Array.from(new Set(data.people.map((p) => p.group))).sort(compareGroups)];
   }, [data.people]);
 
   const filteredPeople = useMemo(() => {
