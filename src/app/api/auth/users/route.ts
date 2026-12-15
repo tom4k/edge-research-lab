@@ -1,8 +1,10 @@
+import { randomBytes } from 'node:crypto';
 import { NextResponse } from 'next/server';
 import { Prisma } from '@prisma/client';
-import { MIN_PASSWORD_LENGTH, hashPassword } from '@/lib/auth';
+import { MIN_PASSWORD_LENGTH, findAccounts, hashPassword } from '@/lib/auth';
 import { NEW_PROFILE, toRole } from '@/lib/roles';
 import { prisma } from '@/lib/prisma';
+import { sendWelcomeEmail } from '@/lib/welcomeEmail';
 import { requireAdmin } from '@/lib/requireAdmin';
 
 export const dynamic = 'force-dynamic';
@@ -74,12 +76,54 @@ export async function GET(request: Request) {
   }
 }
 
+/**
+ * A Lab Member is added with a name and an email only. They choose their password through the welcome
+ * email, so the one stored here is random and nobody knows it.
+ */
+async function createMember(name: string, email: string) {
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    return NextResponse.json({ error: 'Enter a valid email address' }, { status: 400 });
+  }
+  if ((await findAccounts(email)).length > 0) {
+    return NextResponse.json({ error: 'That email address already has a login' }, { status: 409 });
+  }
+
+  // Someone already on the People page gets their own entry. Anyone else creates one at first sign-in.
+  const people = await prisma.person.findMany({ where: { account: null }, select: { id: true, email: true } });
+  const matches = people.filter((p) => p.email.trim().toLowerCase() === email.toLowerCase());
+
+  const base = email.split('@')[0].toLowerCase().replace(/[^a-z0-9._-]/g, '') || 'member';
+  const similar = await prisma.adminUser.findMany({ where: { username: { startsWith: base } }, select: { username: true } });
+  const taken = new Set(similar.map((u) => u.username));
+  let username = base;
+  for (let n = 2; taken.has(username); n++) username = `${base}${n}`;
+
+  const { passwordHash, ...user } = await prisma.adminUser.create({
+    data: {
+      username,
+      name,
+      email,
+      role: 'member',
+      ...profileFields('member', matches.length === 1 ? matches[0].id : NEW_PROFILE),
+      passwordHash: await hashPassword(randomBytes(32).toString('base64url'))
+    },
+    select: { ...publicFields, passwordHash: true }
+  });
+  const welcomeEmailSent = await sendWelcomeEmail({ ...user, passwordHash });
+  return NextResponse.json({ success: true, user, welcomeEmailSent });
+}
+
 export async function POST(request: Request) {
   const { response } = await requireAdmin(request, 'superadmin');
   if (response) return response;
 
   try {
-    const { username, name, email, role, password, personId } = await request.json();
+    const { username, name, email, role, password } = await request.json();
+
+    if (role === 'member') {
+      if (!name || !email) return NextResponse.json({ error: 'Name and email are required' }, { status: 400 });
+      return await createMember(String(name).trim(), String(email).trim());
+    }
 
     if (!username || !password || !name || !email) {
       return NextResponse.json(
@@ -89,7 +133,6 @@ export async function POST(request: Request) {
     }
     if (String(password).length < MIN_PASSWORD_LENGTH) return passwordTooShort();
     if (!isKnownRole(role)) return NextResponse.json({ error: 'Choose a role' }, { status: 400 });
-    if (role === 'member' && (!personId || typeof personId !== 'string')) return profileRequired();
 
     const user = await prisma.adminUser.create({
       data: {
@@ -97,7 +140,6 @@ export async function POST(request: Request) {
         name: String(name).trim(),
         email: String(email).trim(),
         role: toRole(role),
-        ...profileFields(role, personId),
         passwordHash: await hashPassword(String(password))
       },
       select: publicFields

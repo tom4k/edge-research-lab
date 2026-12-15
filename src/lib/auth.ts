@@ -10,6 +10,7 @@ import { UserRole } from './types';
 export const SESSION_COOKIE = 'edgesys_token';
 export const MIN_PASSWORD_LENGTH = 10;
 export const RESET_LINK_MINUTES = 30;
+export const WELCOME_LINK_DAYS = 7;
 
 // This value was published in the repository, so it must never sign production sessions.
 const PUBLISHED_DEFAULT_SECRET = 'edgesys-lab-super-secret-jwt-key-2026-vercel-ready';
@@ -132,12 +133,12 @@ function getResetKey(account: ResetAccount): Uint8Array {
     .digest();
 }
 
-export async function signResetToken(account: ResetAccount): Promise<string> {
+export async function signResetToken(account: ResetAccount, lifetime = `${RESET_LINK_MINUTES}m`): Promise<string> {
   return new SignJWT({})
     .setProtectedHeader({ alg: 'HS256' })
     .setSubject(account.id)
     .setIssuedAt()
-    .setExpirationTime(`${RESET_LINK_MINUTES}m`)
+    .setExpirationTime(lifetime)
     .sign(getResetKey(account));
 }
 
