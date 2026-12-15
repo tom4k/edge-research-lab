@@ -270,7 +270,7 @@ a.orbit-label:hover strong { text-decoration: underline; text-underline-offset: 
 .contact-layout > * { flex: 1 1 400px; min-width: 0; }
 .contact-layout .rows { padding-bottom: 48px; }
 .contact-layout address { font-style: normal; color: var(--muted); }
-.contact-globe { container-type: inline-size; max-width: 560px; margin: 0 auto 64px; }
+.contact-globe { container-type: inline-size; max-width: clamp(300px, calc(100svh - 360px), 560px); margin: 0 auto 64px; }
 .contact-globe > div { position: relative; height: 100cqw; }
 .contact-globe img { position: absolute; left: 0; top: 0; width: 100cqw; height: 100cqw; }
 .contact-pin { position: absolute; left: 49.4cqw; top: 53.4cqw; width: 3cqw; height: 3cqw; border-radius: 50%; background: #ff7a0c; outline: .7cqw solid #0a1f44; }
