@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useRef, useState } from 'react';
-import { upload } from '@vercel/blob/client';
+import { uploadPresigned } from '@vercel/blob/client';
 import {
   APPLICATION_FORM_PDF,
   DOCUMENT_FIELDS,
@@ -72,7 +72,7 @@ export function RecruitmentForm() {
           pathnames[field.key] = previous.pathname;
           continue;
         }
-        const blob = await upload(`recruitment/${uploadId.current}/${field.key}`, file, {
+        const blob = await uploadPresigned(`recruitment/${uploadId.current}/${field.key}`, file, {
           access: 'private',
           contentType: file.type,
           handleUploadUrl: '/api/recruitment/upload'

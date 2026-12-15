@@ -7,7 +7,7 @@ import { DOCUMENT_FIELDS, readDetails, validateDetails } from '@/lib/recruitment
 import {
   StoredFile,
   getIntake,
-  getPrivateBlobToken,
+  getPrivateStoreId,
   getRecruitmentSettings,
   isUploadId,
   notifyLab,
@@ -25,10 +25,10 @@ const reject = (error: string, status = 400) => NextResponse.json({ error }, { s
 
 /** Public: submits an application whose documents are already in the private store. */
 export async function POST(request: Request) {
-  const token = getPrivateBlobToken();
+  const storeId = getPrivateStoreId();
   const { state } = await getIntake();
   if (state === 'closed') return reject('Applications are closed.', 403);
-  if (state !== 'open' || !token) return reject('Online applications are not available right now.', 503);
+  if (state !== 'open' || !storeId) return reject('Online applications are not available right now.', 503);
 
   const body = await request.json().catch(() => null);
   if (!body || typeof body !== 'object' || !isUploadId(body.uploadId)) return reject('Invalid application.');
@@ -46,7 +46,7 @@ export async function POST(request: Request) {
     const uploads = (body.files && typeof body.files === 'object' ? body.files : {}) as Record<string, unknown>;
     const submitted = DOCUMENT_FIELDS.filter((field) => field.required || uploads[field.key]);
     const verified = await Promise.all(
-      submitted.map((field) => verifyUpload(body.uploadId, field, uploads[field.key], token))
+      submitted.map((field) => verifyUpload(body.uploadId, field, uploads[field.key], storeId))
     );
     const files: Record<string, StoredFile> = {};
     for (const [i, field] of submitted.entries()) {
@@ -91,7 +91,7 @@ export async function GET(request: Request) {
     return NextResponse.json(
       {
         settings,
-        storageReady: !!getPrivateBlobToken(),
+        storageReady: !!getPrivateStoreId(),
         applications: applications.map(({ files, uploadId, ...application }) => ({
           ...application,
           documents: Object.keys((files ?? {}) as object)

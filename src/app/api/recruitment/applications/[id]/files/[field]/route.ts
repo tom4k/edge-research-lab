@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { get } from '@vercel/blob';
 import { prisma } from '@/lib/prisma';
 import { requireAdmin } from '@/lib/requireAdmin';
-import { StoredFile, getPrivateBlobToken } from '@/lib/recruitmentServer';
+import { StoredFile, getPrivateStoreId } from '@/lib/recruitmentServer';
 
 export const dynamic = 'force-dynamic';
 
@@ -14,14 +14,14 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   if (denied) return denied;
 
   const { id, field } = await params;
-  const token = getPrivateBlobToken();
-  if (!token) return NextResponse.json({ error: 'Document storage is not configured' }, { status: 503 });
+  const storeId = getPrivateStoreId();
+  if (!storeId) return NextResponse.json({ error: 'Document storage is not configured' }, { status: 503 });
 
   try {
     const application = await prisma.jobApplication.findUnique({ where: { id }, select: { files: true } });
     const files = (application?.files ?? {}) as unknown as Record<string, StoredFile>;
     const file = Object.hasOwn(files, field) ? files[field] : null;
-    const blob = file && (await get(file.pathname, { access: 'private', token }));
+    const blob = file && (await get(file.pathname, { access: 'private', storeId }));
     if (!file || !blob?.stream) return NextResponse.json({ error: 'Document not found' }, { status: 404 });
 
     return new Response(blob.stream, {

@@ -11,10 +11,10 @@ import {
 // Server-only: never import this file from a client component.
 
 /**
- * Applicants' documents go to their own private Blob store. There is deliberately no
- * fallback to BLOB_READ_WRITE_TOKEN: that store is public.
+ * Applicants' documents go to their own private Blob store, reached with Vercel's short-lived
+ * OIDC credentials. There is deliberately no fallback to BLOB_STORE_ID: that store is public.
  */
-export const getPrivateBlobToken = () => process.env.RECRUITMENT_BLOB_READ_WRITE_TOKEN || null;
+export const getPrivateStoreId = () => process.env.RECRUITMENT_BLOB_STORE_ID || null;
 
 export interface StoredFile {
   pathname: string;
@@ -44,7 +44,7 @@ export async function getIntake(): Promise<{ state: IntakeState; settings: Recru
     if (!settings.acceptingApplications || isPastClosingDate(settings.closesOn)) {
       return { state: 'closed', settings };
     }
-    return { state: pages.recruitment && getPrivateBlobToken() ? 'open' : 'unavailable', settings };
+    return { state: pages.recruitment && getPrivateStoreId() ? 'open' : 'unavailable', settings };
   } catch (error) {
     console.error('Recruitment settings could not be read:', error);
     return {
@@ -72,17 +72,17 @@ export async function verifyUpload(
   uploadId: string,
   field: DocumentField,
   pathname: unknown,
-  token: string
+  storeId: string
 ): Promise<StoredFile | null> {
   const prefix = `${uploadPathFor(uploadId, field)}-`;
   if (typeof pathname !== 'string' || !pathname.startsWith(prefix)) return null;
   if (!/^[A-Za-z0-9]+$/.test(pathname.slice(prefix.length))) return null;
 
-  const info = await head(pathname, { token }).catch(() => null);
+  const info = await head(pathname, { storeId }).catch(() => null);
   if (!info || info.size === 0 || info.size > field.maxMb * 1024 * 1024) return null;
   if (!contentTypesFor(field).includes(info.contentType)) return null;
 
-  const blob = await get(pathname, { access: 'private', token, useCache: false });
+  const blob = await get(pathname, { access: 'private', storeId, useCache: false });
   if (!blob?.stream) return null;
   const reader = blob.stream.getReader();
   let start = new Uint8Array(0);

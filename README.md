@@ -84,7 +84,7 @@ Add, edit and remove other admins from **User Management** in the console.
 Setup, in this order:
 
 1. Run `prisma/sql/20261215_recruitment_and_news.sql` on the database before deploying.
-2. Create a second Vercel Blob store with **private** access and set its read-write token as `RECRUITMENT_BLOB_READ_WRITE_TOKEN`. The form stays closed without it, because applicants' documents must never go to the public image store.
+2. Create a second Vercel Blob store with **private** access and connect it with `vercel storage connect <store> --prefix RECRUITMENT_BLOB`, which sets `RECRUITMENT_BLOB_STORE_ID`. The form stays closed without it, because applicants' documents must never go to the public image store.
 3. Optional: to email the lab about each application, set `RESEND_API_KEY`, `RECRUITMENT_NOTIFY_FROM` (an address on a domain verified in Resend) and `RECRUITMENT_NOTIFY_TO`. The email contains no applicant details.
 
 ## Deploy to Vercel
