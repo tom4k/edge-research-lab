@@ -6,6 +6,7 @@ import {
   hashPassword,
   isBcryptHash,
   signToken,
+  toSessionUser,
   verifyPassword
 } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
@@ -41,13 +42,7 @@ export async function POST(request: Request) {
 
     const response = NextResponse.json({
       success: true,
-      user: {
-        id: account.id,
-        username: account.username,
-        name: account.name,
-        email: account.email,
-        role: account.role
-      }
+      user: toSessionUser(account)
     });
 
     response.cookies.set(SESSION_COOKIE, token, {

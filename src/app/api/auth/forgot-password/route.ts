@@ -22,7 +22,7 @@ async function sendResetLinks(identifier: string, siteUrl: string) {
         account.email,
         'Reset your PULSE Lab password',
         `Hello ${account.name},\n\n` +
-          `Someone asked to reset the password of the PULSE Lab admin account "${account.username}". ` +
+          `Someone asked to reset the password of the PULSE Lab account "${account.username}". ` +
           `To choose a new password, open this link within ${RESET_LINK_MINUTES} minutes:\n\n${link}\n\n` +
           `The link works once. If you did not ask for this, ignore this email and your password stays the same.\n`
       );

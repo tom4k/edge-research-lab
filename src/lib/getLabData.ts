@@ -20,9 +20,11 @@ export async function getLabData(): Promise<LabData> {
     let patentsDb: any[] = seedData.patents;
     let galleryDb: any[] = seedData.gallery || [];
     let peopleOrder: string[] = [];
+    // Read before the content itself, so a change made in between counts as newer.
+    let version = 0;
     if (sql) {
       try {
-        const rows = await sql`SELECT collection_name, items FROM lab_collections WHERE collection_name IN ('patents', 'people_order', 'gallery')`;
+        const rows = await sql`SELECT collection_name, items FROM lab_collections WHERE collection_name IN ('patents', 'people_order', 'gallery', 'content_version')`;
         if (rows && rows.length > 0) {
           for (const row of rows) {
             const parsed = typeof row.items === 'string' ? JSON.parse(row.items) : row.items;
@@ -32,6 +34,8 @@ export async function getLabData(): Promise<LabData> {
               galleryDb = parsed;
             } else if (row.collection_name === 'people_order' && Array.isArray(parsed)) {
               peopleOrder = parsed;
+            } else if (row.collection_name === 'content_version') {
+              version = Number(parsed) || 0;
             }
           }
         }
@@ -85,6 +89,7 @@ export async function getLabData(): Promise<LabData> {
     }
 
     return {
+      version,
       settings: {
         labName: settingsDb.labName,
         shortName: settingsDb.shortName,
@@ -144,7 +149,8 @@ export async function getLabData(): Promise<LabData> {
         funding: proj.funding || '',
         start: proj.start,
         end: proj.end,
-        tags: proj.tags || []
+        tags: proj.tags || [],
+        personId: proj.personId || ''
       })),
       news: (newsDb as any[]).map((n: any) => ({
         id: n.id,

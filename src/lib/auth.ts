@@ -2,6 +2,7 @@ import { createHmac } from 'node:crypto';
 import { SignJWT, decodeJwt, jwtVerify } from 'jose';
 import bcrypt from 'bcryptjs';
 import { prisma } from './prisma';
+import { toRole } from './roles';
 import { UserRole } from './types';
 
 // Server-only: never import this file from a client component.
@@ -32,6 +33,23 @@ export interface SessionUser {
   name: string;
   email: string;
   role: UserRole;
+  /** The People entry a Lab Member may edit. Always empty for admins. */
+  personId: string | null;
+}
+
+type Account = Omit<SessionUser, 'role'> & { role: string };
+
+/** What the browser may know about an account. */
+export function toSessionUser(account: Account): SessionUser {
+  const role = toRole(account.role);
+  return {
+    id: account.id,
+    username: account.username,
+    name: account.name,
+    email: account.email,
+    role,
+    personId: role === 'member' ? account.personId : null
+  };
 }
 
 export async function hashPassword(password: string): Promise<string> {
@@ -75,8 +93,8 @@ export async function signToken(userId: string): Promise<string> {
 }
 
 /**
- * Resolves the signed-in admin from the session cookie. The account is read from the
- * database every time, so removing or demoting an admin takes effect immediately.
+ * Resolves the signed-in user from the session cookie. The account is read from the
+ * database every time, so removing or demoting someone takes effect immediately.
  */
 export async function getSessionUser(request: Request): Promise<SessionUser | null> {
   const cookieHeader = request.headers.get('cookie') || '';
@@ -94,15 +112,7 @@ export async function getSessionUser(request: Request): Promise<SessionUser | nu
   if (!userId) return null;
 
   const account = await prisma.adminUser.findUnique({ where: { id: userId } });
-  if (!account) return null;
-
-  return {
-    id: account.id,
-    username: account.username,
-    name: account.name,
-    email: account.email,
-    role: account.role === 'superadmin' ? 'superadmin' : 'admin'
-  };
+  return account ? toSessionUser(account) : null;
 }
 
 interface ResetAccount {

@@ -7,11 +7,14 @@ import { useData } from '@/context/DataContext';
 import { useToast } from '@/context/ToastContext';
 import { THEME_ICONS, iconFor } from '@/components/Brand';
 import { PageVisibilityMap, UserRole } from '@/lib/types';
+import { ROLE_LABELS } from '@/lib/roles';
 import { DEFAULT_THEME } from '@/lib/theme';
 import { seedData } from '@/lib/seedData';
 import { BusyButton, PulseLoader, Spinner } from '@/components/Loading';
 import { PersonImageUploadField } from '@/components/PersonImageUploadField';
-import { GalleryImageUploadField } from '@/components/GalleryImageUploadField';
+import { AccountRoleFields } from '@/components/AccountRoleFields';
+import { GalleryFields, PatentFields, ProjectFields, readItemForm } from '@/components/ItemFields';
+import { MemberDashboard } from '@/components/MemberDashboard';
 import { RecruitmentAdmin } from '@/components/RecruitmentAdmin';
 import { getUniqueLabPublications, formatLinkedInUrl } from '@/lib/publicationUtils';
 
@@ -48,7 +51,6 @@ export default function AdminPage() {
   const [newName, setNewName] = useState('');
   const [newEmail, setNewEmail] = useState('');
   const [newPassword, setNewPassword] = useState('');
-  const [newRole, setNewRole] = useState<UserRole>('admin');
 
   const withAccountBusy = async <T,>(key: string, action: () => Promise<T>) => {
     setAccountBusy(key);
@@ -78,7 +80,7 @@ export default function AdminPage() {
       });
       const resData = await res.json();
       if (resData.success && Array.isArray(resData.publications)) {
-        latestSetPersonPublications.current(personId, personName, resData.publications);
+        latestSetPersonPublications.current(personId, personName, resData.publications, resData);
       } else {
         toast(resData.error || 'Failed to fetch publications from Google Scholar');
       }
@@ -94,14 +96,16 @@ export default function AdminPage() {
     await withAccountBusy('login', () => login(usernameInput, passwordInput));
   };
 
-  const handleCreateUser = async (e: React.FormEvent) => {
+  const handleCreateUser = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    const form = new FormData(e.currentTarget);
     const success = await withAccountBusy('create', () =>
       addAdminUser({
         username: newUsername,
         name: newName,
         email: newEmail,
-        role: newRole,
+        role: form.get('role') as UserRole,
+        personId: form.get('personId') as string | null,
         password: newPassword
       })
     );
@@ -111,7 +115,6 @@ export default function AdminPage() {
       setNewName('');
       setNewEmail('');
       setNewPassword('');
-      setNewRole('admin');
     }
   };
 
@@ -131,7 +134,7 @@ export default function AdminPage() {
         <div className="login-card">
           <span className="eyebrow">Authentication</span>
           <h1>Content Dashboard</h1>
-          <p>Sign in with your admin credentials to manage the lab console.</p>
+          <p>Sign in with your lab account.</p>
           <form onSubmit={handleLogin}>
             <div className="field">
               <label htmlFor="admin-user">Username or email</label>
@@ -168,6 +171,8 @@ export default function AdminPage() {
     );
   }
 
+  if (user.role === 'member') return <MemberDashboard />;
+
   const activePages = data.settings.activePages || {
     research: true,
     people: true,
@@ -186,7 +191,7 @@ export default function AdminPage() {
         <div className="admin-user-profile">
           <strong>{user.name}</strong>
           <span className={`role-badge ${user.role}`}>
-            {user.role === 'superadmin' ? 'Super Admin' : 'Admin'}
+            {ROLE_LABELS[user.role]}
           </span>
         </div>
 
@@ -332,10 +337,10 @@ export default function AdminPage() {
             <div className="admin-topbar">
               <div>
                 <span className="eyebrow">JWT Credentials</span>
-                <h1>Admin User Management</h1>
+                <h1>User Management</h1>
               </div>
               <button className="button" onClick={() => setShowAddUserModal(true)}>
-                + Add Admin User
+                + Add User
               </button>
             </div>
 
@@ -357,12 +362,12 @@ export default function AdminPage() {
                       style={{ maxWidth: '360px' }}
                     />
                     <span style={{ fontSize: '0.86rem', color: 'var(--muted)', fontWeight: 600 }}>
-                      {!isLoadingUsers && `Showing ${filteredUsers.length} of ${usersList.length} admin accounts`}
+                      {!isLoadingUsers && `Showing ${filteredUsers.length} of ${usersList.length} accounts`}
                     </span>
                   </div>
 
                   {isLoadingUsers ? (
-                    <PulseLoader label="Loading admin accounts…" />
+                    <PulseLoader label="Loading accounts…" />
                   ) : filteredUsers.length > 0 ? (
                     <table className="admin-table">
                       <thead>
@@ -390,8 +395,13 @@ export default function AdminPage() {
                               <td style={{ color: 'var(--muted)', fontWeight: 500 }}>{u.email}</td>
                               <td>
                                 <span className={`role-badge ${u.role}`}>
-                                  {u.role === 'superadmin' ? '🛡️ Super Admin' : '👤 Admin'}
+                                  {u.role === 'superadmin' ? '🛡️' : u.role === 'member' ? '🎓' : '👤'} {ROLE_LABELS[u.role]}
                                 </span>
+                                {u.role === 'member' && (
+                                  <small style={{ display: 'block', marginTop: '4px', color: u.personId ? 'var(--muted)' : 'var(--danger)' }}>
+                                    {u.personId ? `Edits ${data.people.find((p) => p.id === u.personId)?.name ?? 'a removed profile'}` : 'Not linked to a profile'}
+                                  </small>
+                                )}
                               </td>
                               <td>
                                 <div className="row-actions">
@@ -405,7 +415,7 @@ export default function AdminPage() {
                                       busyLabel="Removing…"
                                       disabled={!!accountBusy}
                                       onClick={() => {
-                                        if (confirm(`Remove admin account for ${u.name}?`)) {
+                                        if (confirm(`Remove the account of ${u.name}?`)) {
                                           withAccountBusy(u.id, () => removeAdminUser(u.id));
                                         }
                                       }}
@@ -422,7 +432,7 @@ export default function AdminPage() {
                     </table>
                   ) : (
                     <div className="empty-state" style={{ padding: '3rem 1rem' }}>
-                      No admin users match "{tableSearch}".
+                      No users match "{tableSearch}".
                     </div>
                   )}
                 </div>
@@ -1252,7 +1262,7 @@ export default function AdminPage() {
         <div className="modal-backdrop" onClick={() => setEditingUser(null)}>
           <div className="modal" onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
-              <h2>Edit Admin User (@{editingUser.username})</h2>
+              <h2>Edit User (@{editingUser.username})</h2>
               <button className="icon-button" onClick={() => setEditingUser(null)}>
                 ×
               </button>
@@ -1266,6 +1276,7 @@ export default function AdminPage() {
                 const name = String(formData.get('name')).trim();
                 const email = String(formData.get('email')).trim();
                 const role = String(formData.get('role')) as UserRole;
+                const personId = formData.get('personId') as string | null;
                 const password = String(formData.get('password')).trim();
 
                 const success = await withAccountBusy('update', () =>
@@ -1273,6 +1284,7 @@ export default function AdminPage() {
                     name,
                     email,
                     role,
+                    personId,
                     ...(password ? { password } : {})
                   })
                 );
@@ -1290,13 +1302,7 @@ export default function AdminPage() {
                 <label>Email</label>
                 <input className="input" name="email" type="email" defaultValue={editingUser.email} required />
               </div>
-              <div className="field">
-                <label>Role</label>
-                <select className="select" name="role" defaultValue={editingUser.role}>
-                  <option value="admin">Admin (Content & Settings)</option>
-                  <option value="superadmin">Super Admin (Full Control + User Mgmt)</option>
-                </select>
-              </div>
+              <AccountRoleFields account={editingUser} people={data.people} users={usersList} />
               <div className="field">
                 <label>New Password (Optional)</label>
                 <input
@@ -1308,7 +1314,7 @@ export default function AdminPage() {
               </div>
               <div className="span-2">
                 <BusyButton type="submit" busy={accountBusy === 'update'} busyLabel="Saving…">
-                  Update Admin Details
+                  Update Details
                 </BusyButton>
               </div>
             </form>
@@ -1321,7 +1327,7 @@ export default function AdminPage() {
         <div className="modal-backdrop" onClick={() => setShowAddUserModal(false)}>
           <div className="modal" onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
-              <h2>Add New Admin User</h2>
+              <h2>Add New User</h2>
               <button className="icon-button" onClick={() => setShowAddUserModal(false)}>
                 ×
               </button>
@@ -1365,17 +1371,7 @@ export default function AdminPage() {
                   onChange={(e) => setNewPassword(e.target.value)}
                 />
               </div>
-              <div className="field span-2">
-                <label>Role</label>
-                <select
-                  className="select"
-                  value={newRole}
-                  onChange={(e) => setNewRole(e.target.value as UserRole)}
-                >
-                  <option value="admin">Admin (Content & Settings)</option>
-                  <option value="superadmin">Super Admin (Content + User Management)</option>
-                </select>
-              </div>
+              <AccountRoleFields people={data.people} users={usersList} />
               <div className="span-2">
                 <BusyButton type="submit" busy={accountBusy === 'create'} busyLabel="Creating account…">
                   Create Account
@@ -1403,24 +1399,7 @@ export default function AdminPage() {
               style={{ marginTop: '20px' }}
               onSubmit={(e) => {
                 e.preventDefault();
-                const formData = new FormData(e.currentTarget);
-                const values: any = {};
-                formData.forEach((val, key) => {
-                  if (key === 'tags') {
-                    values[key] = String(val)
-                      .split(',')
-                      .map((t) => t.trim())
-                      .filter(Boolean);
-                  } else if (key === 'isLabRelevant') {
-                    values[key] = val === 'true';
-                  } else {
-                    values[key] = String(val).trim();
-                  }
-                });
-
-                if (editingItem.collection === 'gallery' && !values.title) {
-                  values.title = values.caption || 'Gallery Photo';
-                }
+                const values = readItemForm(e.currentTarget, editingItem.collection);
 
                 if (editingItem.id) {
                   updateItem(editingItem.collection as any, editingItem.id, values);
@@ -1544,143 +1523,11 @@ export default function AdminPage() {
                 </>
               )}
 
-              {editingItem.collection === 'patents' && (
-                <>
-                  <div className="field span-2"><label>Patent Title</label><input className="input" name="title" defaultValue={editingItem.data?.title || ''} required /></div>
-                  <div className="field span-2"><label>Inventors (comma-separated)</label><input className="input" name="inventors" defaultValue={editingItem.data?.inventors || ''} required /></div>
-                  <div className="field"><label>Patent Number</label><input className="input" name="patentNumber" defaultValue={editingItem.data?.patentNumber || ''} placeholder="e.g. US 11,842,109 B2" required /></div>
-                  <div className="field">
-                    <label>Patent Status</label>
-                    <select className="select" name="status" defaultValue={editingItem.data?.status || 'Granted'} required>
-                      <option value="Granted">Granted</option>
-                      <option value="Published">Published</option>
-                      <option value="Filed">Filed</option>
-                      <option value="Pending">Pending</option>
-                    </select>
-                  </div>
-                  <div className="field">
-                    <label>Jurisdiction / Patent Office</label>
-                    <select className="select" name="jurisdiction" defaultValue={editingItem.data?.jurisdiction || 'United States Patent and Trademark Office (USPTO)'} required>
-                      <option value="United States Patent and Trademark Office (USPTO)">United States Patent and Trademark Office (USPTO)</option>
-                      <option value="Indian Patent Office (IPO)">Indian Patent Office (IPO)</option>
-                      <option value="European Patent Office (EPO)">European Patent Office (EPO)</option>
-                      <option value="World Intellectual Property Organization (WIPO / PCT)">World Intellectual Property Organization (WIPO / PCT)</option>
-                      <option value="Japan Patent Office (JPO)">Japan Patent Office (JPO)</option>
-                      <option value="China National Intellectual Property Administration (CNIPA)">China National Intellectual Property Administration (CNIPA)</option>
-                      <option value="International / Other">International / Other</option>
-                    </select>
-                  </div>
-                  <div className="field">
-                    <label>Filing / Grant Year</label>
-                    <select className="select" name="year" defaultValue={editingItem.data?.year || '2026'} required>
-                      {Array.from({ length: 15 }, (_, i) => String(2027 - i)).map((yr) => (
-                        <option key={yr} value={yr}>{yr}</option>
-                      ))}
-                    </select>
-                  </div>
-                  <div className="field span-2"><label>Summary / Abstract</label><textarea className="textarea" name="summary" defaultValue={editingItem.data?.summary || ''} /></div>
-                  <div className="field span-2"><label>Patent Official URL (Optional)</label><input className="input" name="url" type="url" defaultValue={editingItem.data?.url || ''} placeholder="https://patents.google.com/patent/..." /></div>
-                </>
-              )}
+              {editingItem.collection === 'patents' && <PatentFields item={editingItem.data} />}
 
-              {editingItem.collection === 'gallery' && (
-                <>
-                  <GalleryImageUploadField
-                    onUploadingChange={setIsPhotoUploading}
-                    initialUrl={editingItem.data?.imageUrl || ''}
-                    name="imageUrl"
-                  />
-                  <div className="field span-2">
-                    <label>Caption / Description (Optional)</label>
-                    <textarea
-                      className="textarea"
-                      name="caption"
-                      defaultValue={editingItem.data?.caption || ''}
-                      placeholder="Caption or description for this photo..."
-                      rows={3}
-                    />
-                  </div>
-                  <div className="field span-2">
-                    <label>Date (Optional)</label>
-                    <input
-                      className="input"
-                      name="date"
-                      type="text"
-                      defaultValue={editingItem.data?.date || ''}
-                      placeholder="e.g. 2026-10-09 or October 2026"
-                    />
-                  </div>
-                </>
-              )}
+              {editingItem.collection === 'gallery' && <GalleryFields item={editingItem.data} onUploadingChange={setIsPhotoUploading} />}
 
-              {editingItem.collection === 'projects' && (
-                <>
-                  <div className="field span-2"><label>Project Title</label><input className="input" name="title" defaultValue={editingItem.data?.title || ''} required /></div>
-                  <div className="field span-2"><label>Summary</label><textarea className="textarea" name="summary" defaultValue={editingItem.data?.summary || ''} required /></div>
-                  <div className="field">
-                    <label>Project Status</label>
-                    <select className="select" name="status" defaultValue={editingItem.data?.status || 'Ongoing'} required>
-                      <option value="Ongoing">Ongoing</option>
-                      <option value="Completed">Completed</option>
-                      <option value="Planned">Planned</option>
-                    </select>
-                  </div>
-                  <div className="field">
-                    <label>Lead Investigator</label>
-                    {data.people && data.people.length > 0 ? (
-                      <select
-                        className="select"
-                        name="lead"
-                        defaultValue={
-                          editingItem.data?.lead ||
-                          data.people.find((p) => p.role?.toLowerCase().includes('principal investigator') || p.role?.toLowerCase().includes('director'))?.name ||
-                          data.people[0]?.name ||
-                          ''
-                        }
-                        required
-                      >
-                        <option value="" disabled>-- Select Lead Investigator --</option>
-                        {editingItem.data?.lead && !data.people.some((p) => p.name === editingItem.data.lead) && (
-                          <option value={editingItem.data.lead}>
-                            {editingItem.data.lead} (External / Previous)
-                          </option>
-                        )}
-                        {data.people.map((person) => (
-                          <option key={person.id} value={person.name}>
-                            {person.name}{person.role ? ` (${person.role})` : ''}
-                          </option>
-                        ))}
-                      </select>
-                    ) : (
-                      <input
-                        className="input"
-                        name="lead"
-                        defaultValue={editingItem.data?.lead || ''}
-                        placeholder="Lead Investigator name"
-                        required
-                      />
-                    )}
-                  </div>
-                  <div className="field"><label>Funding Body / Grant</label><input className="input" name="funding" defaultValue={editingItem.data?.funding || ''} /></div>
-                  <div className="field">
-                    <label>Start Year</label>
-                    <select className="select" name="start" defaultValue={editingItem.data?.start || '2025'} required>
-                      {Array.from({ length: 15 }, (_, i) => String(2027 - i)).map((yr) => (
-                        <option key={yr} value={yr}>{yr}</option>
-                      ))}
-                    </select>
-                  </div>
-                  <div className="field">
-                    <label>End Year (or Expected)</label>
-                    <select className="select" name="end" defaultValue={editingItem.data?.end || '2027'} required>
-                      {Array.from({ length: 15 }, (_, i) => String(2030 - i)).map((yr) => (
-                        <option key={yr} value={yr}>{yr}</option>
-                      ))}
-                    </select>
-                  </div>
-                  <div className="field span-2"><label>Tags (comma-separated)</label><input className="input" name="tags" defaultValue={(editingItem.data?.tags || []).join(', ')} /></div>
-                </>
-              )}
+              {editingItem.collection === 'projects' && <ProjectFields item={editingItem.data} people={data.people} />}
 
               {editingItem.collection === 'news' && (
                 <>

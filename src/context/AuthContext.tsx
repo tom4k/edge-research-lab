@@ -17,8 +17,8 @@ interface AuthContextType {
   isLoadingUsers: boolean;
   login: (username: string, password: string) => Promise<boolean>;
   logout: () => Promise<void>;
-  addAdminUser: (newUser: { username: string; name: string; email: string; role: UserRole; password: string }) => Promise<boolean>;
-  updateAdminUser: (userId: string, updatedFields: { name?: string; email?: string; role?: UserRole; password?: string }) => Promise<boolean>;
+  addAdminUser: (newUser: { username: string; name: string; email: string; role: UserRole; personId?: string | null; password: string }) => Promise<boolean>;
+  updateAdminUser: (userId: string, updatedFields: { name?: string; email?: string; role?: UserRole; personId?: string | null; password?: string }) => Promise<boolean>;
   removeAdminUser: (userId: string) => Promise<boolean>;
 }
 

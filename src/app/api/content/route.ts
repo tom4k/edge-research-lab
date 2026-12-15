@@ -1,7 +1,6 @@
 import { NextResponse } from 'next/server';
 import { revalidatePath } from 'next/cache';
-import { prisma } from '@/lib/prisma';
-import { sql } from '@/lib/db';
+import { ContentConflictError, writeCollection, writeContent } from '@/lib/contentStore';
 import { DEFAULT_THEME } from '@/lib/theme';
 import { getLabData } from '@/lib/getLabData';
 import { requireAdmin } from '@/lib/requireAdmin';
@@ -44,182 +43,167 @@ export async function POST(request: Request) {
 
     const { settings, research, people, publications, projects, news } = body;
 
-    // 1. Update Lab Settings
-    if (settings) {
-      await prisma.labSetting.upsert({
-        where: { id: 1 },
-        update: {
-          labName: settings.labName,
-          shortName: settings.shortName,
-          subtitle: settings.subtitle,
-          tagline: settings.tagline,
-          heroTitle: settings.heroTitle,
-          heroDescription: settings.heroDescription,
-          description: settings.description,
-          email: settings.email,
-          phone: settings.phone,
-          location: settings.location,
-          website: settings.website,
-          themePreset: settings.themePreset || 'cyber-blue',
-          themeMode: settings.themeMode || DEFAULT_THEME,
-          activePages: settings.activePages as any
-        },
-        create: {
-          id: 1,
-          labName: settings.labName,
-          shortName: settings.shortName,
-          subtitle: settings.subtitle,
-          tagline: settings.tagline,
-          heroTitle: settings.heroTitle,
-          heroDescription: settings.heroDescription,
-          description: settings.description,
-          email: settings.email,
-          phone: settings.phone,
-          location: settings.location,
-          website: settings.website,
-          themePreset: settings.themePreset || 'cyber-blue',
-          themeMode: settings.themeMode || DEFAULT_THEME,
-          activePages: settings.activePages as any
-        }
-      });
-    }
-
-    // 2. Sync Research Areas
-    if (Array.isArray(research)) {
-      await prisma.researchArea.deleteMany({});
-      for (const item of research) {
-        await prisma.researchArea.create({
-          data: {
-            id: item.id,
-            title: item.title,
-            icon: item.icon || 'EI',
-            description: item.description,
-            tags: item.tags || []
-          }
-        });
-      }
-    }
-
-    // 3. Sync People
-    if (Array.isArray(people)) {
-      if (sql) {
-        try {
-          const orderIds = people.map((p) => p.id);
-          await sql`
-            INSERT INTO lab_collections (collection_name, items, updated_at)
-            VALUES ('people_order', CAST(${JSON.stringify(orderIds)}::text AS jsonb), NOW())
-            ON CONFLICT (collection_name)
-            DO UPDATE SET items = CAST(${JSON.stringify(orderIds)}::text AS jsonb), updated_at = NOW();
-          `;
-        } catch (err) {
-          console.warn('Could not sync people_order to lab_collections:', err);
-        }
-      }
-
-      const incomingPersonIds = people.map((p) => p.id);
-      await prisma.person.deleteMany({
-        where: { id: { notIn: incomingPersonIds } }
-      });
-      for (const p of people) {
-        await prisma.person.upsert({
-          where: { id: p.id },
+    // Everything is saved together or not at all.
+    const { version } = await writeContent(async (tx) => {
+      // 1. Update Lab Settings
+      if (settings) {
+        await tx.labSetting.upsert({
+          where: { id: 1 },
           update: {
-            name: p.name,
-            role: p.role,
-            group: p.group,
-            bio: p.bio || '',
-            interests: p.interests,
-            email: p.email,
-            image: p.image || '',
-            scholarUrl: p.scholarUrl || '',
-            orcid: p.orcid || '',
-            dblpId: p.dblpId || '',
-            linkedin: p.linkedin || ''
+            labName: settings.labName,
+            shortName: settings.shortName,
+            subtitle: settings.subtitle,
+            tagline: settings.tagline,
+            heroTitle: settings.heroTitle,
+            heroDescription: settings.heroDescription,
+            description: settings.description,
+            email: settings.email,
+            phone: settings.phone,
+            location: settings.location,
+            website: settings.website,
+            themePreset: settings.themePreset || 'cyber-blue',
+            themeMode: settings.themeMode || DEFAULT_THEME,
+            activePages: settings.activePages as any
           },
           create: {
-            id: p.id,
-            name: p.name,
-            role: p.role,
-            group: p.group,
-            bio: p.bio || '',
-            interests: p.interests,
-            email: p.email,
-            image: p.image || '',
-            scholarUrl: p.scholarUrl || '',
-            orcid: p.orcid || '',
-            dblpId: p.dblpId || '',
-            linkedin: p.linkedin || ''
+            id: 1,
+            labName: settings.labName,
+            shortName: settings.shortName,
+            subtitle: settings.subtitle,
+            tagline: settings.tagline,
+            heroTitle: settings.heroTitle,
+            heroDescription: settings.heroDescription,
+            description: settings.description,
+            email: settings.email,
+            phone: settings.phone,
+            location: settings.location,
+            website: settings.website,
+            themePreset: settings.themePreset || 'cyber-blue',
+            themeMode: settings.themeMode || DEFAULT_THEME,
+            activePages: settings.activePages as any
           }
         });
       }
-    }
 
-    // 4. Sync Publications
-    if (Array.isArray(publications)) {
-      const incomingPubIds = publications.map((pub) => pub.id);
-      await prisma.publication.deleteMany({
-        where: { id: { notIn: incomingPubIds } }
-      });
-
-      // createMany skips rows that already exist, so edits to those are written separately.
-      const existingPubs = await prisma.publication.findMany();
-      const existingById = new Map(existingPubs.map((pub) => [pub.id, pub]));
-      const changedPubs = publications
-        .map((pub) => ({ id: pub.id, data: toPublicationRow(pub) }))
-        .filter(({ id, data }) => {
-          const current = existingById.get(id);
-          return (
-            current &&
-            (Object.keys(data) as (keyof typeof data)[]).some(
-              (key) => (current[key] ?? '') !== (data[key] ?? '')
-            )
-          );
-        });
-      for (let i = 0; i < changedPubs.length; i += 50) {
-        await prisma.$transaction(
-          changedPubs.slice(i, i + 50).map(({ id, data }) =>
-            prisma.publication.update({ where: { id }, data })
-          )
-        );
-      }
-
-      if (publications.length > 0) {
-        for (let i = 0; i < publications.length; i += 50) {
-          const chunk = publications.slice(i, i + 50);
-          await prisma.publication.createMany({
-            data: chunk.map((pub) => ({ id: pub.id, ...toPublicationRow(pub) })),
-            skipDuplicates: true
+      // 2. Sync Research Areas
+      if (Array.isArray(research)) {
+        await tx.researchArea.deleteMany({});
+        for (const item of research) {
+          await tx.researchArea.create({
+            data: {
+              id: item.id,
+              title: item.title,
+              icon: item.icon || 'EI',
+              description: item.description,
+              tags: item.tags || []
+            }
           });
         }
       }
-    }
 
-    // 5. Sync Projects
-    if (Array.isArray(projects)) {
-      await prisma.project.deleteMany({});
-      for (const proj of projects) {
-        await prisma.project.create({
-          data: {
-            id: proj.id,
-            title: proj.title,
-            summary: proj.summary,
-            status: proj.status || 'Ongoing',
-            lead: proj.lead,
-            funding: proj.funding || '',
-            start: proj.start,
-            end: proj.end,
-            tags: proj.tags || []
-          }
+      // 3. Sync People
+      if (Array.isArray(people)) {
+        await writeCollection(tx, 'people_order', people.map((p) => p.id));
+
+        const incomingPersonIds = people.map((p) => p.id);
+        await tx.person.deleteMany({
+          where: { id: { notIn: incomingPersonIds } }
         });
+        for (const p of people) {
+          await tx.person.upsert({
+            where: { id: p.id },
+            update: {
+              name: p.name,
+              role: p.role,
+              group: p.group,
+              bio: p.bio || '',
+              interests: p.interests,
+              email: p.email,
+              image: p.image || '',
+              scholarUrl: p.scholarUrl || '',
+              orcid: p.orcid || '',
+              dblpId: p.dblpId || '',
+              linkedin: p.linkedin || ''
+            },
+            create: {
+              id: p.id,
+              name: p.name,
+              role: p.role,
+              group: p.group,
+              bio: p.bio || '',
+              interests: p.interests,
+              email: p.email,
+              image: p.image || '',
+              scholarUrl: p.scholarUrl || '',
+              orcid: p.orcid || '',
+              dblpId: p.dblpId || '',
+              linkedin: p.linkedin || ''
+            }
+          });
+        }
       }
-    }
 
-    // 6. Sync News Items
-    if (Array.isArray(news)) {
-      // One transaction, so a failed save cannot leave the news list empty.
-      await prisma.$transaction([
-        prisma.newsItem.deleteMany({}),
-        prisma.newsItem.createMany({
+      // 4. Sync Publications
+      if (Array.isArray(publications)) {
+        const incomingPubIds = publications.map((pub) => pub.id);
+        await tx.publication.deleteMany({
+          where: { id: { notIn: incomingPubIds } }
+        });
+
+        // createMany skips rows that already exist, so edits to those are written separately.
+        const existingPubs = await tx.publication.findMany();
+        const existingById = new Map(existingPubs.map((pub) => [pub.id, pub]));
+        const changedPubs = publications
+          .map((pub) => ({ id: pub.id, data: toPublicationRow(pub) }))
+          .filter(({ id, data }) => {
+            const current = existingById.get(id);
+            return (
+              current &&
+              (Object.keys(data) as (keyof typeof data)[]).some(
+                (key) => (current[key] ?? '') !== (data[key] ?? '')
+              )
+            );
+          });
+        for (const { id, data } of changedPubs) {
+          await tx.publication.update({ where: { id }, data });
+        }
+
+        if (publications.length > 0) {
+          for (let i = 0; i < publications.length; i += 50) {
+            const chunk = publications.slice(i, i + 50);
+            await tx.publication.createMany({
+              data: chunk.map((pub) => ({ id: pub.id, ...toPublicationRow(pub) })),
+              skipDuplicates: true
+            });
+          }
+        }
+      }
+
+      // 5. Sync Projects
+      if (Array.isArray(projects)) {
+        await tx.project.deleteMany({});
+        for (const proj of projects) {
+          await tx.project.create({
+            data: {
+              id: proj.id,
+              title: proj.title,
+              summary: proj.summary,
+              status: proj.status || 'Ongoing',
+              lead: proj.lead,
+              funding: proj.funding || '',
+              start: proj.start,
+              end: proj.end,
+              tags: proj.tags || [],
+              personId: proj.personId || null
+            }
+          });
+        }
+      }
+
+      // 6. Sync News Items
+      if (Array.isArray(news)) {
+        await tx.newsItem.deleteMany({});
+        await tx.newsItem.createMany({
           data: news.map((n) => ({
             id: n.id,
             title: n.title,
@@ -228,43 +212,24 @@ export async function POST(request: Request) {
             summary: n.summary,
             link: n.link || null
           }))
-        })
-      ]);
-    }
-
-    // 7. Sync Patents
-    if (sql && Array.isArray(body.patents)) {
-      try {
-        await sql`
-          INSERT INTO lab_collections (collection_name, items, updated_at)
-          VALUES ('patents', CAST(${JSON.stringify(body.patents)}::text AS jsonb), NOW())
-          ON CONFLICT (collection_name)
-          DO UPDATE SET items = CAST(${JSON.stringify(body.patents)}::text AS jsonb), updated_at = NOW();
-        `;
-      } catch (err) {
-        console.warn('Could not sync patents to lab_collections:', err);
+        });
       }
-    }
 
-    // 8. Sync Gallery
-    if (sql && Array.isArray(body.gallery)) {
-      try {
-        await sql`
-          INSERT INTO lab_collections (collection_name, items, updated_at)
-          VALUES ('gallery', CAST(${JSON.stringify(body.gallery)}::text AS jsonb), NOW())
-          ON CONFLICT (collection_name)
-          DO UPDATE SET items = CAST(${JSON.stringify(body.gallery)}::text AS jsonb), updated_at = NOW();
-        `;
-      } catch (err) {
-        console.warn('Could not sync gallery to lab_collections:', err);
-      }
-    }
+      // 7. Sync Patents
+      if (Array.isArray(body.patents)) await writeCollection(tx, 'patents', body.patents);
+
+      // 8. Sync Gallery
+      if (Array.isArray(body.gallery)) await writeCollection(tx, 'gallery', body.gallery);
+    }, { version: body.version });
 
     // Purge cached Next.js pages so all devices get the fresh database content immediately
     revalidatePath('/', 'layout');
 
-    return NextResponse.json({ success: true, message: 'Content synced to Prisma database globally', synced: true });
+    return NextResponse.json({ success: true, message: 'Content synced to Prisma database globally', synced: true, version });
   } catch (error) {
+    if (error instanceof ContentConflictError) {
+      return NextResponse.json({ error: 'Someone else changed the content', conflict: true }, { status: 409 });
+    }
     console.error('Failed to sync content to database:', error);
     return NextResponse.json({ error: 'Database sync failed' }, { status: 500 });
   }
