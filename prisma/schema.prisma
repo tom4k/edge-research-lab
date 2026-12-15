@@ -128,8 +128,8 @@ model RecruitmentSetting {
 }
 
 model JobApplication {
-  id            String   @id
-  uploadId      String   @unique @map("upload_id")
+  id            String    @id
+  uploadId      String    @unique @map("upload_id")
   post          String
   name          String
   email         String
@@ -138,10 +138,12 @@ model JobApplication {
   branch        String
   marks         String
   exam          String
-  examDetails   String   @map("exam_details")
+  examDetails   String    @map("exam_details")
   files         Json
-  status        String   @default("New")
-  createdAt     DateTime @default(now()) @map("created_at")
+  status        String    @default("New")
+  verifiedAt    DateTime? @map("verified_at")
+  verifiedBy    String?   @map("verified_by")
+  createdAt     DateTime  @default(now()) @map("created_at")
 
   @@index([createdAt])
   @@map("job_applications")
