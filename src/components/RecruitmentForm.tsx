@@ -1,7 +1,6 @@
 'use client';
 
 import React, { useRef, useState } from 'react';
-import { uploadPresigned } from '@vercel/blob/client';
 import {
   APPLICATION_FORM_PDF,
   DOCUMENT_FIELDS,
@@ -72,13 +71,18 @@ export function RecruitmentForm() {
           pathnames[field.key] = previous.pathname;
           continue;
         }
-        const blob = await uploadPresigned(`recruitment/${uploadId.current}/${field.key}`, file, {
-          access: 'private',
-          contentType: file.type,
-          handleUploadUrl: '/api/recruitment/upload'
+        const sent = await fetch(`/api/recruitment/upload?uploadId=${uploadId.current}&field=${field.key}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': file.type },
+          body: file
         });
-        uploaded.current.set(field.key, { file, pathname: blob.pathname });
-        pathnames[field.key] = blob.pathname;
+        const stored = await sent.json().catch(() => ({}));
+        if (!sent.ok || !stored.pathname) {
+          setFailure(`${field.label}: ${stored.error || 'this document could not be uploaded. Please try again.'}`);
+          return;
+        }
+        uploaded.current.set(field.key, { file, pathname: stored.pathname });
+        pathnames[field.key] = stored.pathname;
       }
 
       setProgress('Submitting your application…');

@@ -1,8 +1,6 @@
 import { NextResponse } from 'next/server';
-import { put } from '@vercel/blob';
-import fs from 'fs';
-import path from 'path';
 import { requireAdmin } from '@/lib/requireAdmin';
+import { savePublicFile } from '@/lib/storage';
 
 // SVG is left out on purpose: it can carry scripts.
 const ALLOWED_TYPES: Record<string, string> = {
@@ -12,7 +10,7 @@ const ALLOWED_TYPES: Record<string, string> = {
   'image/gif': '.gif',
   'image/avif': '.avif'
 };
-const MAX_BYTES = 4 * 1024 * 1024; // Vercel rejects request bodies above 4.5 MB
+const MAX_BYTES = 4 * 1024 * 1024;
 
 export const dynamic = 'force-dynamic';
 
@@ -43,37 +41,8 @@ export async function POST(request: Request) {
         .replace(/[^a-zA-Z0-9-]/g, '') || 'image';
     const filename = `${Date.now()}-${baseName}${extension}`;
 
-    // 1. Primary: Upload to Vercel Storage (Vercel Blob)
-    try {
-      const blob = await put(`avatars/${filename}`, file, {
-        access: 'public'
-      });
-
-      return NextResponse.json({
-        success: true,
-        url: blob.url,
-        downloadUrl: blob.downloadUrl,
-        storage: 'vercel-blob'
-      });
-    } catch (blobError: any) {
-      console.warn('Vercel Blob upload failed, falling back to local file storage:', blobError?.message);
-
-      // 2. Fallback for local development if BLOB_READ_WRITE_TOKEN is not yet linked
-      const buffer = Buffer.from(await file.arrayBuffer());
-      const uploadsDir = path.join(process.cwd(), 'public', 'uploads');
-      if (!fs.existsSync(uploadsDir)) {
-        fs.mkdirSync(uploadsDir, { recursive: true });
-      }
-
-      const filePath = path.join(uploadsDir, filename);
-      fs.writeFileSync(filePath, buffer);
-
-      return NextResponse.json({
-        success: true,
-        url: `/uploads/${filename}`,
-        storage: 'local-fallback'
-      });
-    }
+    const url = await savePublicFile(filename, file.stream(), MAX_BYTES);
+    return NextResponse.json({ success: true, url });
   } catch (error: any) {
     console.error('Image Upload error:', error);
     return NextResponse.json(

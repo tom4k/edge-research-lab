@@ -35,11 +35,7 @@ export function GalleryImageUploadField({ initialUrl = '', name = 'imageUrl' }: 
       if (data.success && data.url) {
         setImageUrl(data.url);
         setPreviewUrl(data.url);
-        setStatusMessage(
-          data.storage === 'vercel-blob'
-            ? '✓ Uploaded to Vercel Cloud Storage!'
-            : '✓ Image saved successfully!'
-        );
+        setStatusMessage('✓ Image saved successfully!');
       } else {
         throw new Error(data.error || 'Failed to upload image');
       }

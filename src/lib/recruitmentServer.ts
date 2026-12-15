@@ -1,5 +1,5 @@
-import { get, head } from '@vercel/blob';
 import { prisma } from './prisma';
+import { inspectPrivateFile, isStorageReady } from './storage';
 import {
   DEFAULT_CLOSES_ON,
   DocumentField,
@@ -9,12 +9,6 @@ import {
 } from './recruitment';
 
 // Server-only: never import this file from a client component.
-
-/**
- * Applicants' documents go to their own private Blob store, reached with Vercel's short-lived
- * OIDC credentials. There is deliberately no fallback to BLOB_STORE_ID: that store is public.
- */
-export const getPrivateStoreId = () => process.env.RECRUITMENT_BLOB_STORE_ID || null;
 
 export interface StoredFile {
   pathname: string;
@@ -44,7 +38,7 @@ export async function getIntake(): Promise<{ state: IntakeState; settings: Recru
     if (!settings.acceptingApplications || isPastClosingDate(settings.closesOn)) {
       return { state: 'closed', settings };
     }
-    return { state: pages.recruitment && getPrivateStoreId() ? 'open' : 'unavailable', settings };
+    return { state: pages.recruitment && isStorageReady() ? 'open' : 'unavailable', settings };
   } catch (error) {
     console.error('Recruitment settings could not be read:', error);
     return {
@@ -59,45 +53,31 @@ export const isUploadId = (value: unknown): value is string => typeof value === 
 
 export const uploadPathFor = (uploadId: string, field: DocumentField) => `recruitment/${uploadId}/${field.key}`;
 
-function hasExpectedSignature(bytes: Uint8Array, contentType: string): boolean {
+/** The file type, judged by the first bytes and not by what the browser claimed. */
+function detectContentType(bytes: Uint8Array): string | null {
   const startsWith = (...signature: number[]) => signature.every((byte, i) => bytes[i] === byte);
-  if (contentType === 'application/pdf') return startsWith(0x25, 0x50, 0x44, 0x46); // %PDF
-  if (contentType === 'image/png') return startsWith(0x89, 0x50, 0x4e, 0x47);
-  if (contentType === 'image/jpeg') return startsWith(0xff, 0xd8, 0xff);
-  return false;
+  if (startsWith(0x25, 0x50, 0x44, 0x46)) return 'application/pdf'; // %PDF
+  if (startsWith(0x89, 0x50, 0x4e, 0x47)) return 'image/png';
+  if (startsWith(0xff, 0xd8, 0xff)) return 'image/jpeg';
+  return null;
 }
 
 /** Confirms that an uploaded document belongs to this submission and is what the form asked for. */
 export async function verifyUpload(
   uploadId: string,
   field: DocumentField,
-  pathname: unknown,
-  storeId: string
+  pathname: unknown
 ): Promise<StoredFile | null> {
   const prefix = `${uploadPathFor(uploadId, field)}-`;
   if (typeof pathname !== 'string' || !pathname.startsWith(prefix)) return null;
   if (!/^[A-Za-z0-9]+$/.test(pathname.slice(prefix.length))) return null;
 
-  const info = await head(pathname, { storeId }).catch(() => null);
-  if (!info || info.size === 0 || info.size > field.maxMb * 1024 * 1024) return null;
-  if (!contentTypesFor(field).includes(info.contentType)) return null;
+  const file = await inspectPrivateFile(pathname);
+  if (!file || file.size === 0 || file.size > field.maxMb * 1024 * 1024) return null;
+  const contentType = detectContentType(file.start);
+  if (!contentType || !contentTypesFor(field).includes(contentType)) return null;
 
-  const blob = await get(pathname, { access: 'private', storeId, useCache: false });
-  if (!blob?.stream) return null;
-  const reader = blob.stream.getReader();
-  let start = new Uint8Array(0);
-  while (start.length < 4) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    const joined = new Uint8Array(start.length + value.length);
-    joined.set(start);
-    joined.set(value, start.length);
-    start = joined;
-  }
-  await reader.cancel().catch(() => {});
-  if (!hasExpectedSignature(start, info.contentType)) return null;
-
-  return { pathname, contentType: info.contentType, size: info.size };
+  return { pathname, contentType, size: file.size };
 }
 
 /** Emails the lab that an application arrived. Carries no applicant details. Off until configured. */

@@ -107,9 +107,9 @@ export async function POST(request: Request) {
           const orderIds = people.map((p) => p.id);
           await sql`
             INSERT INTO lab_collections (collection_name, items, updated_at)
-            VALUES ('people_order', ${JSON.stringify(orderIds)}, NOW())
+            VALUES ('people_order', CAST(${JSON.stringify(orderIds)}::text AS jsonb), NOW())
             ON CONFLICT (collection_name)
-            DO UPDATE SET items = ${JSON.stringify(orderIds)}, updated_at = NOW();
+            DO UPDATE SET items = CAST(${JSON.stringify(orderIds)}::text AS jsonb), updated_at = NOW();
           `;
         } catch (err) {
           console.warn('Could not sync people_order to lab_collections:', err);
@@ -237,9 +237,9 @@ export async function POST(request: Request) {
       try {
         await sql`
           INSERT INTO lab_collections (collection_name, items, updated_at)
-          VALUES ('patents', ${JSON.stringify(body.patents)}, NOW())
+          VALUES ('patents', CAST(${JSON.stringify(body.patents)}::text AS jsonb), NOW())
           ON CONFLICT (collection_name)
-          DO UPDATE SET items = ${JSON.stringify(body.patents)}, updated_at = NOW();
+          DO UPDATE SET items = CAST(${JSON.stringify(body.patents)}::text AS jsonb), updated_at = NOW();
         `;
       } catch (err) {
         console.warn('Could not sync patents to lab_collections:', err);
@@ -251,9 +251,9 @@ export async function POST(request: Request) {
       try {
         await sql`
           INSERT INTO lab_collections (collection_name, items, updated_at)
-          VALUES ('gallery', ${JSON.stringify(body.gallery)}, NOW())
+          VALUES ('gallery', CAST(${JSON.stringify(body.gallery)}::text AS jsonb), NOW())
           ON CONFLICT (collection_name)
-          DO UPDATE SET items = ${JSON.stringify(body.gallery)}, updated_at = NOW();
+          DO UPDATE SET items = CAST(${JSON.stringify(body.gallery)}::text AS jsonb), updated_at = NOW();
         `;
       } catch (err) {
         console.warn('Could not sync gallery to lab_collections:', err);
