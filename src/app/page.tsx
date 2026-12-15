@@ -25,7 +25,7 @@ export default function HomePage() {
     [data.publications]
   );
   const projects = active?.projects ? data.projects.slice(0, 4) : [];
-  const people = active?.people ? data.people.filter((p) => p.group !== 'Alumni').slice(0, 6) : [];
+  const people = active?.people ? data.people.filter((p) => p.group !== 'Alumni').slice(0, 4) : [];
 
   const firstLink = active?.research
     ? { href: '/research', label: 'See our research' }
@@ -36,13 +36,13 @@ export default function HomePage() {
   return (
     <>
       <section className="hero">
-        <h1>{s.heroTitle}</h1>
-        <div className="hero-aside">
+        <div className="hero-text">
+          <h1>{s.heroTitle}</h1>
           <p>{s.heroDescription}</p>
           {firstLink && <Link className="button" href={firstLink.href}>{firstLink.label}</Link>}
         </div>
+        <OrbitHero areas={data.research} linked={!!active?.research} />
       </section>
-      <OrbitHero areas={data.research} linked={!!active?.research} />
 
       {latestNews.length > 0 && (
         <section className="section section-raised">
@@ -104,7 +104,7 @@ export default function HomePage() {
             <h2>People</h2>
             <Link className="link" href="/people">Everyone in the lab</Link>
           </div>
-          <div className="people-grid">
+          <div className="people-grid people-brief">
             {people.map((person) => <PersonCard key={person.id} person={person} brief />)}
           </div>
         </section>

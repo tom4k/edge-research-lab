@@ -61,8 +61,26 @@ export function Themed({ light, dark, alt, className = '' }: { light: string; da
   );
 }
 
+const HEARTBEAT = '89.3,67.7 112,67.7 117.6,75.7 127.3,12 139.4,92 148.2,54.7 153.9,67.7 183.8,67.7';
+
+/** The wordmark. A light runs along its heartbeat line once on arrival, and again on hover. */
 export const Wordmark = () => (
-  <Themed light="/brand/word-color.svg" dark="/brand/word-reverse.svg" alt="PULSE" />
+  <>
+    <Themed light="/brand/word-color.svg" dark="/brand/word-reverse.svg" alt="PULSE" />
+    <svg className="wordmark-beat" viewBox="4.5 6 425 98" aria-hidden="true">
+      <polyline points={HEARTBEAT} pathLength={100} />
+    </svg>
+  </>
+);
+
+/** A rule with the brand's heartbeat in it. */
+export const PulseLine = () => (
+  <div className="pulse-line" aria-hidden="true">
+    <svg viewBox="89.3 5 94.5 94">
+      <polyline points={HEARTBEAT} pathLength={100} />
+      <polyline className="beat" points={HEARTBEAT} pathLength={100} />
+    </svg>
+  </div>
 );
 
 export const Globe = ({ alt, className }: { alt: string; className?: string }) => (

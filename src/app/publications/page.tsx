@@ -78,7 +78,11 @@ export default function PublicationsPage() {
                 >
                   <strong>{total}</strong>
                   {Array.from({ length: total }, (_, i) => (
-                    <span key={i} className={`block ${i >= total - inJournals ? 'journal' : ''}`} />
+                    <span
+                      key={i}
+                      className={`block ${i >= total - inJournals ? 'journal' : ''}`}
+                      style={{ animationDelay: `${(total - i) * (dense ? 20 : 60)}ms` }}
+                    />
                   ))}
                   <span className="year">{year}</span>
                 </button>

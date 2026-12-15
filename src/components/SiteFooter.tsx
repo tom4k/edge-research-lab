@@ -4,6 +4,7 @@ import React from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useData } from '@/context/DataContext';
+import { PulseLine } from '@/components/Brand';
 import { getNavItems } from '@/lib/navigation';
 
 export const SiteFooter: React.FC = () => {
@@ -31,6 +32,8 @@ export const SiteFooter: React.FC = () => {
         ))}
       </nav>
 
+      <PulseLine />
+
       <div className="footer-base">
         <p>
           {s.description}
@@ -42,7 +45,7 @@ export const SiteFooter: React.FC = () => {
         <a href="https://www.iiitkottayam.ac.in/" target="_blank" rel="noopener noreferrer">
           <img src="/images/iiitk-logo.png" alt="Indian Institute of Information Technology Kottayam" className="iiitk-footer-logo" />
         </a>
-        <p style={{ flexBasis: '100%' }}>© {new Date().getFullYear()} {s.labName}</p>
+        <p style={{ flexBasis: '100%', maxWidth: 'none' }}>© {new Date().getFullYear()} {s.labName}</p>
       </div>
     </footer>
   );

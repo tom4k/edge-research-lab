@@ -8,8 +8,9 @@ const external = { className: 'link', target: '_blank', rel: 'noopener noreferre
 export function PersonCard({ person, brief = false, onShowPublications }: { person: Person; brief?: boolean; onShowPublications?: () => void }) {
   const orcid = person.orcid?.trim().replace(/^https?:\/\/orcid\.org\//i, '');
   return (
-    <article className="person">
+    <article className="person" id={brief ? undefined : person.id}>
       <Portrait src={person.image} name={person.name} />
+      <div>
       <h3>{person.name}</h3>
       <p>{person.role}</p>
       {!brief && person.bio && <p className="interests">{person.bio}</p>}
@@ -31,6 +32,7 @@ export function PersonCard({ person, brief = false, onShowPublications }: { pers
           {orcid && <a {...external} href={`https://orcid.org/${orcid}`} aria-label={`${person.name} on ORCID`}>ORCID</a>}
         </div>
       )}
+      </div>
     </article>
   );
 }
