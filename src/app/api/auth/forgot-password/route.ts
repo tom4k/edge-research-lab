@@ -1,21 +1,13 @@
 import { NextResponse, after } from 'next/server';
-import { RESET_LINK_MINUTES, signResetToken } from '@/lib/auth';
+import { RESET_LINK_MINUTES, findAccounts, signResetToken } from '@/lib/auth';
 import { getSiteUrl, isMailConfigured, sendMail } from '@/lib/mailer';
-import { prisma } from '@/lib/prisma';
 
 // At most one email per account per minute, so nobody can flood an admin's inbox.
 const COOLDOWN_MS = 60_000;
 const lastSent = new Map<string, number>();
 
 async function sendResetLinks(identifier: string, siteUrl: string) {
-  const accounts = await prisma.adminUser.findMany({
-    where: {
-      OR: [
-        { username: identifier.toLowerCase() },
-        { email: { equals: identifier, mode: 'insensitive' } }
-      ]
-    }
-  });
+  const accounts = await findAccounts(identifier);
 
   for (const account of accounts) {
     const now = Date.now();
@@ -58,7 +50,7 @@ export async function POST(request: Request) {
 
   // The lookup runs after the reply, so neither its content nor its timing shows whether an account exists.
   after(() =>
-    sendResetLinks(identifier.trim(), siteUrl).catch((error) => console.error('Password reset failed:', error))
+    sendResetLinks(identifier, siteUrl).catch((error) => console.error('Password reset failed:', error))
   );
   return NextResponse.json({ success: true });
 }

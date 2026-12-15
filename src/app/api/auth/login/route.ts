@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import {
   AuthConfigError,
   SESSION_COOKIE,
+  findAccounts,
   hashPassword,
   isBcryptHash,
   signToken,
@@ -14,15 +15,19 @@ export async function POST(request: Request) {
     const { username, password } = await request.json();
 
     if (typeof username !== 'string' || typeof password !== 'string' || !username || !password) {
-      return NextResponse.json({ error: 'Username and password required' }, { status: 400 });
+      return NextResponse.json({ error: 'Username or email and password required' }, { status: 400 });
     }
 
-    const account = await prisma.adminUser.findUnique({
-      where: { username: username.trim().toLowerCase() }
-    });
+    let account;
+    for (const candidate of await findAccounts(username)) {
+      if (await verifyPassword(password, candidate.passwordHash)) {
+        account = candidate;
+        break;
+      }
+    }
 
-    if (!account || !(await verifyPassword(password, account.passwordHash))) {
-      return NextResponse.json({ error: 'Invalid username or password' }, { status: 401 });
+    if (!account) {
+      return NextResponse.json({ error: 'Invalid username, email or password' }, { status: 401 });
     }
 
     const token = await signToken(account.id);

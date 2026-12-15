@@ -105,7 +105,7 @@ export default function AdminPage() {
           <p>Sign in with your admin credentials to manage the lab console.</p>
           <form onSubmit={handleLogin}>
             <div className="field">
-              <label htmlFor="admin-user">Username</label>
+              <label htmlFor="admin-user">Username or email</label>
               <input
                 className="input"
                 id="admin-user"
