@@ -14,11 +14,13 @@ export async function GET(request: Request) {
   try {
     const rows = await prisma.jobApplication.findMany({ orderBy: { createdAt: 'asc' } });
     const lines = [
-      ['Application ID', 'Submitted (IST)', 'Status', 'Post', 'Name', 'Email', 'Phone', 'Qualification', 'Branch', 'Marks/CGPA', 'Exam', 'Exam details'],
+      ['Application ID', 'Submitted (IST)', 'Status', 'Post', 'Name', 'Email', 'Phone', 'Qualification', 'Branch', 'Marks/CGPA', 'Exam', 'Exam details', 'Documents verified by', 'Verified (IST)'],
       ...rows.map((r) => [
         r.id,
         r.createdAt.toLocaleString('sv-SE', { timeZone: 'Asia/Kolkata' }),
-        r.status, r.post, r.name, r.email, r.phone, r.qualification, r.branch, r.marks, r.exam, r.examDetails
+        r.status, r.post, r.name, r.email, r.phone, r.qualification, r.branch, r.marks, r.exam, r.examDetails,
+        r.verifiedBy ?? '',
+        r.verifiedAt?.toLocaleString('sv-SE', { timeZone: 'Asia/Kolkata' }) ?? ''
       ])
     ];
     // The byte order mark makes Excel read the file as UTF-8.

@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import { useToast } from '@/context/ToastContext';
+import { ApplicationDocuments } from '@/components/ApplicationDocuments';
 import { APPLICATION_STATUSES, DOCUMENT_FIELDS, POSTS, RecruitmentSettings } from '@/lib/recruitment';
 
 interface Application {
@@ -17,6 +18,8 @@ interface Application {
   examDetails: string;
   status: string;
   createdAt: string;
+  verifiedAt: string | null;
+  verifiedBy: string | null;
   documents: string[];
 }
 
@@ -38,6 +41,9 @@ async function callApi(url: string, method = 'GET', body?: unknown) {
 
 const API = '/api/recruitment/applications';
 
+const formatTime = (value: string) =>
+  new Date(value).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' });
+
 export function RecruitmentAdmin() {
   const { toast } = useToast();
   const [loaded, setLoaded] = useState<Loaded | null>(null);
@@ -45,6 +51,7 @@ export function RecruitmentAdmin() {
   const [search, setSearch] = useState('');
   const [post, setPost] = useState('All');
   const [openId, setOpenId] = useState<string | null>(null);
+  const [reviewId, setReviewId] = useState<string | null>(null);
 
   const load = useCallback(() => {
     callApi(API)
@@ -82,6 +89,8 @@ export function RecruitmentAdmin() {
     setOpenId(null);
     run(() => callApi(`${API}/${application.id}`, 'DELETE'), 'Application deleted');
   };
+
+  const reviewed = loaded?.applications.find((a) => a.id === reviewId);
 
   const query = search.toLowerCase().trim();
   const visible = (loaded?.applications ?? []).filter(
@@ -201,14 +210,16 @@ export function RecruitmentAdmin() {
                           <strong>{a.name}</strong>
                           <br />
                           <small>{a.id}</small>
+                          {a.verifiedAt && (
+                            <>
+                              <br />
+                              <span className="tag">✓ Documents verified</span>
+                            </>
+                          )}
                         </td>
                         <td>{a.post}</td>
                         <td>
-                          {new Date(a.createdAt).toLocaleString('en-IN', {
-                            timeZone: 'Asia/Kolkata',
-                            dateStyle: 'medium',
-                            timeStyle: 'short'
-                          })}
+                          {formatTime(a.createdAt)}
                         </td>
                         <td>
                           <select
@@ -224,6 +235,7 @@ export function RecruitmentAdmin() {
                         </td>
                         <td>
                           <div className="row-actions">
+                            <button onClick={() => setReviewId(a.id)}>Review PDF</button>
                             <button aria-expanded={openId === a.id} onClick={() => setOpenId(openId === a.id ? null : a.id)}>
                               {openId === a.id ? 'Hide' : 'View'}
                             </button>
@@ -265,6 +277,26 @@ export function RecruitmentAdmin() {
             )}
           </div>
         </>
+      )}
+
+      {reviewed && (
+        <ApplicationDocuments
+          key={reviewed.id}
+          title={`${reviewed.name} · ${reviewed.post} · ${reviewed.id}`}
+          fileName={`${reviewed.id}.pdf`}
+          documents={DOCUMENT_FIELDS.filter((f) => reviewed.documents.includes(f.key)).map((f) => ({
+            label: f.label,
+            url: `${API}/${reviewed.id}/files/${f.key}`
+          }))}
+          verified={reviewed.verifiedAt ? `${reviewed.verifiedBy}, ${formatTime(reviewed.verifiedAt)}` : null}
+          onVerify={(verified) =>
+            run(
+              () => callApi(`${API}/${reviewed.id}`, 'PATCH', { verified }),
+              verified ? 'Documents marked as verified' : 'Verification removed'
+            )
+          }
+          onClose={() => setReviewId(null)}
+        />
       )}
     </div>
   );
