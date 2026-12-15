@@ -5,8 +5,11 @@ import { LabData } from '@/lib/types';
 import { savedTheme } from '@/lib/theme';
 import { getUniqueLabPublications, formatPublicationMilestone } from '@/lib/publicationUtils';
 
-/** Hidden people are left out unless the caller has checked that an admin is asking. */
-export async function getLabData({ includeHidden = false } = {}): Promise<LabData> {
+/**
+ * Hidden people are left out, unless the caller has checked that an admin is asking. `ownPersonId` adds
+ * the entry of the Lab Member who is asking, so they can still edit it while it is hidden.
+ */
+export async function getLabData({ includeHidden = false, ownPersonId = '' } = {}): Promise<LabData> {
   // Ensure this function is only executed on the server side
   if (typeof window !== 'undefined') {
     return seedData;
@@ -46,7 +49,7 @@ export async function getLabData({ includeHidden = false } = {}): Promise<LabDat
     const [settingsDb, researchDb, peopleDb, publicationsDb, projectsDb, newsDb] = await Promise.all([
       prisma.labSetting.findUnique({ where: { id: 1 } }),
       prisma.researchArea.findMany(),
-      prisma.person.findMany({ where: includeHidden ? {} : { hidden: false } }),
+      prisma.person.findMany({ where: includeHidden ? {} : { OR: [{ hidden: false }, { id: ownPersonId }] } }),
       prisma.publication.findMany(),
       prisma.project.findMany(),
       // Without this fallback, a database that lacks the link column would show demo content site-wide.

@@ -115,6 +115,7 @@ export function MemberDashboard() {
       {person ? (
         <p className="span-2" style={{ margin: 0, color: 'var(--muted)' }}>
           {person.role}, {person.group}. Ask an admin to change your designation or group.
+          {person.hidden && ' An admin has hidden your profile from the website for now. You can still edit it here.'}
         </p>
       ) : (
         <DesignationFields />
