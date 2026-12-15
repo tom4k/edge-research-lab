@@ -122,6 +122,7 @@ model RecruitmentSetting {
   acceptingApplications Boolean  @default(true) @map("accepting_applications")
   closesOn              String   @map("closes_on")
   notice                String   @default("")
+  notifyEmails          String   @default("") @map("notify_emails")
   updatedAt             DateTime @updatedAt @map("updated_at")
 
   @@map("recruitment_settings")

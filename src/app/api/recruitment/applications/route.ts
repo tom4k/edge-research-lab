@@ -1,7 +1,7 @@
 import { NextResponse, after } from 'next/server';
 import { randomInt } from 'crypto';
 import { Prisma } from '@prisma/client';
-import { findSubmitted, getApplicantEmail, getFiles, loadApplicantView } from '@/lib/applicant';
+import { findSubmitted, getApplicantEmail, getFiles, loadApplicantView, sendReceipt } from '@/lib/applicant';
 import { prisma } from '@/lib/prisma';
 import { requireAdmin } from '@/lib/requireAdmin';
 import { DOCUMENT_FIELDS, readDetails, validateDetails } from '@/lib/recruitment';
@@ -51,8 +51,8 @@ export async function POST(request: Request) {
       const { count } = await tx.applicationDraft.deleteMany({
         where: { email, uploadId: draft.uploadId, version: draft.version }
       });
-      if (!count) return false;
-      await tx.jobApplication.create({
+      if (!count) return null;
+      return tx.jobApplication.create({
         data: {
           ...rest,
           id,
@@ -61,11 +61,11 @@ export async function POST(request: Request) {
           files: files as unknown as Prisma.InputJsonValue
         }
       });
-      return true;
     });
     if (!submitted) return reject('This application is already being submitted. Please reload the page.', 409);
 
-    after(() => notifyLab(id, details.post, new URL('/admin', process.env.SITE_URL || request.url).toString()));
+    after(() => sendReceipt(submitted));
+    after(() => notifyLab(id, details.post));
     return NextResponse.json(await loadApplicantView(email));
   } catch (error) {
     console.error('Application could not be submitted:', error instanceof Error ? error.name : 'unknown error');

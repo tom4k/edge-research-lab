@@ -76,7 +76,7 @@ export function ApplicationFlow({ directUpload }: { directUpload: boolean }) {
                 It can no longer be changed.
               </p>
               <p>Application ID: <strong>{view.id}</strong></p>
-              <p>Please keep this ID for future reference. Shortlisted candidates will be contacted by email.</p>
+              <p>A confirmation is on its way to your email. Please keep this ID for future reference. Shortlisted candidates will be contacted by email.</p>
             </div>
           )}
         </div>

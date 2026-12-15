@@ -1,12 +1,13 @@
 import { prisma } from './prisma';
-import { isMailConfigured } from './mailer';
+import { getSiteUrl, isMailConfigured, sendMail } from './mailer';
 import { inspectPrivateFile, isStorageReady } from './storage';
 import {
   DEFAULT_CLOSES_ON,
   DocumentField,
   RecruitmentSettings,
   contentTypesFor,
-  isPastClosingDate
+  isPastClosingDate,
+  splitEmails
 } from './recruitment';
 
 // Server-only: never import this file from a client component.
@@ -23,7 +24,8 @@ export async function getRecruitmentSettings(): Promise<RecruitmentSettings> {
   return {
     acceptingApplications: row?.acceptingApplications ?? true,
     closesOn: row?.closesOn ?? DEFAULT_CLOSES_ON,
-    notice: row?.notice ?? ''
+    notice: row?.notice ?? '',
+    notifyEmails: row?.notifyEmails ?? ''
   };
 }
 
@@ -45,7 +47,7 @@ export async function getIntake(): Promise<{ state: IntakeState; settings: Recru
     console.error('Recruitment settings could not be read:', error);
     return {
       state: 'unavailable',
-      settings: { acceptingApplications: false, closesOn: DEFAULT_CLOSES_ON, notice: '' }
+      settings: { acceptingApplications: false, closesOn: DEFAULT_CLOSES_ON, notice: '', notifyEmails: '' }
     };
   }
 }
@@ -82,23 +84,21 @@ export async function verifyUpload(
   return { pathname, contentType, size: file.size };
 }
 
-/** Emails the lab that an application arrived. Carries no applicant details. Off until configured. */
-export async function notifyLab(id: string, post: string, adminUrl: string) {
-  const { RESEND_API_KEY, RECRUITMENT_NOTIFY_FROM, RECRUITMENT_NOTIFY_TO } = process.env;
-  if (!RESEND_API_KEY || !RECRUITMENT_NOTIFY_FROM || !RECRUITMENT_NOTIFY_TO) return;
+/** Emails the addresses set in the CMS that an application arrived. Carries no applicant details. */
+export async function notifyLab(id: string, post: string) {
   try {
-    const res = await fetch('https://api.resend.com/emails', {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${RESEND_API_KEY}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        from: RECRUITMENT_NOTIFY_FROM,
-        to: RECRUITMENT_NOTIFY_TO,
-        subject: `New ${post} application: ${id}`,
-        text: `A new ${post} application (${id}) has been submitted.\n\nSign in to review it: ${adminUrl}`
-      })
-    });
-    if (!res.ok) console.error('Application notification was not sent:', res.status);
+    const { notifyEmails } = await getRecruitmentSettings();
+    const siteUrl = getSiteUrl();
+    const text =
+      `A new ${post} application (${id}) has been submitted.\n\n` +
+      `Sign in to the CMS and open Recruitment to review it${siteUrl ? `:\n${new URL('/admin', siteUrl)}` : '.'}\n`;
+    // Sent one by one, so a wrong address does not stop the others and nobody sees the full list.
+    for (const address of splitEmails(notifyEmails)) {
+      await sendMail(address, `New ${post} application: ${id}`, text).catch((error) =>
+        console.error(`Notification of ${id} was not sent to one address:`, error instanceof Error ? error.message : 'unknown error')
+      );
+    }
   } catch (error) {
-    console.error('Application notification was not sent:', error);
+    console.error(`Notification of ${id} was not sent:`, error instanceof Error ? error.message : 'unknown error');
   }
 }

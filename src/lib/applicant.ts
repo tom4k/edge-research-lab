@@ -137,6 +137,26 @@ export async function findSubmitted(email: string): Promise<JobApplication | nul
   return rows.find((row) => row.email.toLowerCase() === email) ?? null;
 }
 
+/** Confirms a submission by email. The application is already stored, so a failure here is only logged. */
+export async function sendReceipt(application: { id: string; email: string; name: string; post: string; createdAt: Date }) {
+  const { id, email, name, post, createdAt } = application;
+  const submittedAt = createdAt.toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'long', timeStyle: 'short' });
+  try {
+    await sendMail(
+      email,
+      `Application received: ${id}`,
+      `Dear ${name},\n\n` +
+        `We have received your application for the post of ${post} in the ISRO RESPOND funded project at PULSE Lab, IIIT Kottayam.\n\n` +
+        `Application ID: ${id}\nSubmitted: ${submittedAt} (Indian time)\n\n` +
+        `Please keep this ID for future reference. The application can no longer be changed. ` +
+        `Shortlisted candidates will be contacted by email.\n\n` +
+        `PULSE Lab, IIIT Kottayam\n`
+    );
+  } catch (error) {
+    console.error(`Receipt for ${id} was not sent:`, error instanceof Error ? error.message : 'unknown error');
+  }
+}
+
 export const getFiles = (draft: ApplicationDraft) => (draft.files ?? {}) as unknown as Record<string, StoredFile>;
 
 /** Loads what this applicant has saved or submitted, and starts an empty application when there is nothing. */
