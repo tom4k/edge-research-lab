@@ -14,6 +14,7 @@ export interface RecruitmentSettings {
   acceptingApplications: boolean;
   closesOn: string; // YYYY-MM-DD, inclusive, Indian time
   notice: string;
+  notifyEmails: string; // addresses told about each new application, separated by commas
 }
 
 export interface DocumentField {
@@ -117,6 +118,9 @@ export function normalizeEmail(value: unknown): string | null {
   const email = value.trim().toLowerCase();
   return email.length <= 200 && /^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(email) ? email : null;
 }
+
+export const MAX_NOTIFY_EMAILS = 10;
+export const splitEmails = (value: string) => value.split(/[\s,;]+/).filter(Boolean);
 
 export interface SavedFile {
   pathname: string;

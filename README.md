@@ -93,10 +93,10 @@ Applicants verify their email address with a 6-digit code at `/recruitment/apply
 
 Setup, in this order:
 
-1. Run `prisma/sql/20261215_recruitment_and_news.sql`, then `prisma/sql/20261215_application_verification.sql` and `prisma/sql/20261215_application_drafts.sql`, on the database before deploying.
+1. Run `prisma/sql/20261215_recruitment_and_news.sql`, then `prisma/sql/20261215_application_verification.sql`, `prisma/sql/20261215_application_drafts.sql` and `prisma/sql/20261215_application_notifications.sql`, on the database before deploying.
 2. On the institute server, set `STORAGE_DIR` (see above). On Vercel, connect a **private** Blob store with `vercel storage connect <store> --prefix RECRUITMENT_BLOB`. The form stays closed without one of them.
 3. Set `SMTP_USER` and `SMTP_PASSWORD` (see Password Reset Email). Applicants verify their email address with a code, so the form also stays closed without them.
-4. Optional: to email the lab about each application, set `RESEND_API_KEY`, `RECRUITMENT_NOTIFY_FROM` (an address on a domain verified in Resend) and `RECRUITMENT_NOTIFY_TO`. The email contains no applicant details.
+4. Optional: enter addresses to email about each new application under **Recruitment** in the console. The email contains no applicant details.
 
 ## Deployment
 

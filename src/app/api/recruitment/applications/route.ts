@@ -65,7 +65,7 @@ export async function POST(request: Request) {
     if (!submitted) return reject('This application is already being submitted. Please reload the page.', 409);
 
     after(() => sendReceipt(submitted));
-    after(() => notifyLab(id, details.post, new URL('/admin', process.env.SITE_URL || request.url).toString()));
+    after(() => notifyLab(id, details.post));
     return NextResponse.json(await loadApplicantView(email));
   } catch (error) {
     console.error('Application could not be submitted:', error instanceof Error ? error.name : 'unknown error');

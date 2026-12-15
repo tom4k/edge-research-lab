@@ -13,7 +13,7 @@ import {
   countByPost,
   filterApplications
 } from '@/lib/applicationFilters';
-import { APPLICATION_STATUSES, DOCUMENT_FIELDS, RecruitmentSettings } from '@/lib/recruitment';
+import { APPLICATION_STATUSES, DOCUMENT_FIELDS, MAX_NOTIFY_EMAILS, RecruitmentSettings } from '@/lib/recruitment';
 
 interface Loaded {
   settings: RecruitmentSettings;
@@ -80,7 +80,8 @@ export function RecruitmentAdmin() {
         callApi('/api/recruitment/settings', 'PUT', {
           acceptingApplications: form.get('accepting') === 'yes',
           closesOn: form.get('closesOn'),
-          notice: form.get('notice')
+          notice: form.get('notice'),
+          notifyEmails: form.get('notifyEmails')
         }),
       'Recruitment settings saved'
     );
@@ -170,6 +171,20 @@ export function RecruitmentAdmin() {
                 defaultValue={loaded.settings.notice}
                 placeholder="e.g. The last date to apply has been extended."
               />
+            </div>
+            <div className="field span-2">
+              <label htmlFor="recruitment-notify">Email these addresses about each new application (optional)</label>
+              <input
+                className="input"
+                id="recruitment-notify"
+                name="notifyEmails"
+                defaultValue={loaded.settings.notifyEmails}
+                placeholder="e.g. name@iiitkottayam.ac.in, another@iiitkottayam.ac.in"
+                aria-describedby="recruitment-notify-hint"
+              />
+              <small id="recruitment-notify-hint">
+                Separate up to {MAX_NOTIFY_EMAILS} addresses with commas. The email gives the post and application ID only.
+              </small>
             </div>
             <div className="span-2">
               <BusyButton type="submit" busy={busy === 'settings'} busyLabel="Saving…" disabled={!!busy}>
