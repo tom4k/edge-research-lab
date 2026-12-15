@@ -12,6 +12,7 @@ A modern, responsive research-lab web application prototype built with **Next.js
   - **Role-Based Access Control (RBAC)**:
     - **Super Admin**: Full site control, page toggling, content CRUD, AND exclusive **User Management** console (adding & revoking admin accounts).
     - **Admin**: Content CRUD, site settings, and page activation.
+    - **Lab Member**: edits their own People profile, syncs their own publications, and adds projects, patents and gallery photos. See [Lab Members](#lab-members).
 - **Page Activation & Deactivation Console**:
   - Activate or deactivate public pages (`Research`, `People`, `Publications`, `Projects`, `News`, `Contact`).
   - Inactive pages automatically hide from header & footer navigation and present a `PageGuard` notice if accessed directly.
@@ -68,6 +69,18 @@ SEED_ADMIN_USERNAME=... SEED_ADMIN_EMAIL=... SEED_ADMIN_PASSWORD=... npx tsx pri
 ```
 
 Add, edit and remove other admins from **User Management** in the console.
+
+## Lab Members
+
+A Super Admin creates the login under **User Management**, with the role **Lab Member** and the person's entry on the People page. Each entry can have one login. Deleting the entry leaves the login without access to anything.
+
+Members cannot change their designation or group, choose which papers appear on the Publications page, or edit or remove a project, patent or photo once it is added. Their API routes are `/api/member/*`, `/api/upload` and `/api/publications/fetch`. Every other CMS route uses `requireAdmin`, which refuses them.
+
+Run `prisma/sql/20261215_lab_members.sql` on the database before deploying. Do not go back to code from before this feature while Lab Member logins exist: that code treats them as admins.
+
+## Saving Content
+
+The console saves the whole site content at once. `lab_collections` holds a `content_version` that rises with every change, and a save that started from an older version is refused, so nobody overwrites another person's change. Use `writeContent` in `src/lib/contentStore.ts` for every new route that changes content.
 
 ## Required Environment Variables
 

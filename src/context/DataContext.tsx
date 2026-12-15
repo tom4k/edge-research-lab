@@ -40,7 +40,14 @@ interface DataContextType {
     id: string,
     direction: 'up' | 'down'
   ) => void;
-  setPersonPublications: (personId: string, personName: string, publications: Publication[]) => void;
+  setPersonPublications: (
+    personId: string,
+    personName: string,
+    publications: Publication[],
+    saved: { previousVersion?: number; version?: number }
+  ) => void;
+  /** Fetches the content as it is on the server now. Returns false if that failed. */
+  reloadContent: () => Promise<boolean>;
   resetDemoData: () => void;
   importJSON: (jsonString: string) => boolean;
   exportJSON: () => void;
@@ -58,6 +65,7 @@ const DataContext = createContext<DataContextType>({
   reorderItems: () => {},
   moveItem: () => {},
   setPersonPublications: () => {},
+  reloadContent: async () => false,
   resetDemoData: () => {},
   importJSON: () => false,
   exportJSON: () => {}
@@ -74,30 +82,40 @@ export const DataProvider: React.FC<{ children: React.ReactNode; initialData?: L
   const [data, setData] = useState<LabData>(initialData || seedData);
   const { toast } = useToast();
 
+  // The server refuses a save that did not start from the newest content, so nobody undoes another
+  // person's change. `staleSaves` marks the saves already queued when that happens: they are dropped.
+  const version = useRef(initialData?.version);
+  const staleSaves = useRef(0);
+
+  const reloadContent = useCallback(async () => {
+    try {
+      const resData = await (await fetch('/api/content', { cache: 'no-store' })).json();
+      if (!resData.success || !resData.data) return false;
+      const content = resData.data;
+      if (!content.settings.activePages) {
+        content.settings.activePages = { ...seedData.settings.activePages };
+      }
+      if (!content.patents) {
+        content.patents = [...seedData.patents];
+      }
+      if (!content.gallery) {
+        content.gallery = [...(seedData.gallery || [])];
+      }
+      version.current = content.version;
+      setData(content);
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(content));
+      } catch {}
+      return true;
+    } catch {
+      return false;
+    }
+  }, []);
+
   // Background fetch to keep client state revalidated
   useEffect(() => {
-    fetch('/api/content')
-      .then((res) => res.json())
-      .then((resData) => {
-        if (resData.success && resData.data) {
-          const content = resData.data;
-          if (!content.settings.activePages) {
-            content.settings.activePages = { ...seedData.settings.activePages };
-          }
-          if (!content.patents) {
-            content.patents = [...seedData.patents];
-          }
-          if (!content.gallery) {
-            content.gallery = [...(seedData.gallery || [])];
-          }
-          setData(content);
-          try {
-            localStorage.setItem(STORAGE_KEY, JSON.stringify(content));
-          } catch {}
-        }
-      })
-      .catch(() => {});
-  }, []);
+    reloadContent();
+  }, [reloadContent]);
 
   // Show the visitor's own theme if they picked one, or the site's (light by default)
   useEffect(() => {
@@ -123,14 +141,27 @@ export const DataProvider: React.FC<{ children: React.ReactNode; initialData?: L
   const syncToDatabase = useCallback(
     (nextData: LabData, message: string) => {
       setSavesLeft((n) => n + 1);
+      const startedAt = staleSaves.current;
       saveQueue.current = saveQueue.current.then(async () => {
         try {
+          if (startedAt !== staleSaves.current) return;
           const res = await fetch('/api/content', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(nextData)
+            body: JSON.stringify({ ...nextData, version: version.current })
           });
           const result = await res.json().catch(() => ({}));
+          if (res.ok && result.version) version.current = result.version;
+          if (result.conflict) {
+            staleSaves.current += 1;
+            const reloaded = await reloadContent();
+            toast(
+              reloaded
+                ? 'Not saved: someone else changed the content meanwhile. The newest version is loaded, please make your change again.'
+                : 'Not saved: someone else changed the content meanwhile. Please reload this page.'
+            );
+            return;
+          }
           toast(res.ok ? message : `Not saved: ${result.error || 'server error'}`);
         } catch {
           toast('Not saved: could not reach the server');
@@ -139,7 +170,7 @@ export const DataProvider: React.FC<{ children: React.ReactNode; initialData?: L
         }
       });
     },
-    [toast]
+    [toast, reloadContent]
   );
 
   const persist = useCallback(
@@ -285,7 +316,10 @@ export const DataProvider: React.FC<{ children: React.ReactNode; initialData?: L
   );
 
   const setPersonPublications = useCallback(
-    (personId: string, personName: string, newPubs: Publication[]) => {
+    (personId: string, personName: string, newPubs: Publication[], saved: { previousVersion?: number; version?: number }) => {
+      // The sync has already stored the papers, which raised the version. If anything else changed too,
+      // the version stays behind and the save below reloads the newest content instead.
+      if (saved.version && saved.previousVersion === version.current) version.current = saved.version;
       const lastName = personName.trim().split(/\s+/).filter(Boolean).pop()?.toLowerCase();
       const remaining = (data.publications || []).filter((p) => {
         if (p.personId === personId) return false;
@@ -384,6 +418,7 @@ export const DataProvider: React.FC<{ children: React.ReactNode; initialData?: L
         reorderItems,
         moveItem,
         setPersonPublications,
+        reloadContent,
         resetDemoData,
         importJSON,
         exportJSON

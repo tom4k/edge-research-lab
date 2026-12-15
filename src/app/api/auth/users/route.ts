@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { Prisma } from '@prisma/client';
 import { MIN_PASSWORD_LENGTH, hashPassword } from '@/lib/auth';
+import { toRole } from '@/lib/roles';
 import { prisma } from '@/lib/prisma';
 import { requireAdmin } from '@/lib/requireAdmin';
 
@@ -13,6 +14,7 @@ const publicFields = {
   name: true,
   email: true,
   role: true,
+  personId: true,
   createdAt: true
 } as const;
 
@@ -25,7 +27,13 @@ const passwordTooShort = () =>
 function failure(error: unknown, message: string) {
   if (error instanceof Prisma.PrismaClientKnownRequestError) {
     if (error.code === 'P2002') {
+      if (String(error.meta?.target).includes('person_id')) {
+        return NextResponse.json({ error: 'That People profile already has a login' }, { status: 409 });
+      }
       return NextResponse.json({ error: 'That username is already taken' }, { status: 409 });
+    }
+    if (error.code === 'P2003') {
+      return NextResponse.json({ error: 'That People profile no longer exists' }, { status: 400 });
     }
     if (error.code === 'P2025') {
       return NextResponse.json({ error: 'Account not found' }, { status: 404 });
@@ -34,6 +42,11 @@ function failure(error: unknown, message: string) {
   console.error(message, error);
   return NextResponse.json({ error: message }, { status: 500 });
 }
+
+const isKnownRole = (role: unknown) => role === 'superadmin' || role === 'admin' || role === 'member';
+
+const profileRequired = () =>
+  NextResponse.json({ error: 'Choose the People profile this Lab Member may edit' }, { status: 400 });
 
 async function isLastSuperAdmin(id: string): Promise<boolean> {
   const others = await prisma.adminUser.count({ where: { role: 'superadmin', id: { not: id } } });
@@ -60,7 +73,7 @@ export async function POST(request: Request) {
   if (response) return response;
 
   try {
-    const { username, name, email, role, password } = await request.json();
+    const { username, name, email, role, password, personId } = await request.json();
 
     if (!username || !password || !name || !email) {
       return NextResponse.json(
@@ -69,13 +82,16 @@ export async function POST(request: Request) {
       );
     }
     if (String(password).length < MIN_PASSWORD_LENGTH) return passwordTooShort();
+    if (!isKnownRole(role)) return NextResponse.json({ error: 'Choose a role' }, { status: 400 });
+    if (role === 'member' && (!personId || typeof personId !== 'string')) return profileRequired();
 
     const user = await prisma.adminUser.create({
       data: {
         username: String(username).trim().toLowerCase(),
         name: String(name).trim(),
         email: String(email).trim(),
-        role: role === 'superadmin' ? 'superadmin' : 'admin',
+        role: toRole(role),
+        personId: role === 'member' ? personId : null,
         passwordHash: await hashPassword(String(password))
       },
       select: publicFields
@@ -92,12 +108,14 @@ export async function PUT(request: Request) {
   if (response) return response;
 
   try {
-    const { id, name, email, role, password } = await request.json();
+    const { id, name, email, role, password, personId } = await request.json();
 
     if (!id || typeof id !== 'string') {
       return NextResponse.json({ error: 'User ID required' }, { status: 400 });
     }
     if (password && String(password).length < MIN_PASSWORD_LENGTH) return passwordTooShort();
+    if (role && !isKnownRole(role)) return NextResponse.json({ error: 'Choose a role' }, { status: 400 });
+    if (role === 'member' && (!personId || typeof personId !== 'string')) return profileRequired();
     if (role && role !== 'superadmin' && (await isLastSuperAdmin(id))) {
       return NextResponse.json({ error: 'Cannot demote the only Super Admin account' }, { status: 400 });
     }
@@ -107,7 +125,7 @@ export async function PUT(request: Request) {
       data: {
         ...(name ? { name: String(name).trim() } : {}),
         ...(email ? { email: String(email).trim() } : {}),
-        ...(role ? { role: role === 'superadmin' ? 'superadmin' : 'admin' } : {}),
+        ...(role ? { role: toRole(role), personId: role === 'member' ? personId : null } : {}),
         ...(password ? { passwordHash: await hashPassword(String(password)) } : {})
       },
       select: publicFields

@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { requireAdmin } from '@/lib/requireAdmin';
+import { requireUser } from '@/lib/requireAdmin';
 import { savePublicFile } from '@/lib/storage';
 
 // SVG is left out on purpose: it can carry scripts.
@@ -15,7 +15,7 @@ const MAX_BYTES = 4 * 1024 * 1024;
 export const dynamic = 'force-dynamic';
 
 export async function POST(request: Request) {
-  const { response: denied } = await requireAdmin(request);
+  const { response: denied } = await requireUser(request);
   if (denied) return denied;
 
   try {

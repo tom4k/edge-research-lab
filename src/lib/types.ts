@@ -1,4 +1,4 @@
-export type UserRole = 'superadmin' | 'admin';
+export type UserRole = 'superadmin' | 'admin' | 'member';
 
 export interface AdminUser {
   id: string;
@@ -6,6 +6,8 @@ export interface AdminUser {
   name: string;
   email: string;
   role: UserRole;
+  /** The People entry a Lab Member may edit. */
+  personId?: string | null;
   createdAt: string;
 }
 
@@ -95,6 +97,8 @@ export interface Patent {
   url?: string;
   /** YYYY-MM-DD, set when the patent is added. */
   addedAt?: string;
+  /** The Lab Member who added it. */
+  personId?: string;
 }
 
 export interface Project {
@@ -107,6 +111,8 @@ export interface Project {
   start: string;
   end: string;
   tags: string[];
+  /** The Lab Member who added it. */
+  personId?: string;
 }
 
 export interface NewsItem {
@@ -125,9 +131,13 @@ export interface GalleryItem {
   caption?: string;
   category?: string;
   date?: string;
+  /** The Lab Member who added it. */
+  personId?: string;
 }
 
 export interface LabData {
+  /** Rises with every saved change. See contentStore.ts. */
+  version?: number;
   settings: LabSettings;
   stats: StatItem[];
   research: ResearchArea[];

@@ -14,6 +14,9 @@ model AdminUser {
   email        String
   role         String   @default("admin")
   passwordHash String   @map("password_hash")
+  /// The People entry a Lab Member may edit. Empty for admins.
+  personId     String?  @unique @map("person_id")
+  person       Person?  @relation(fields: [personId], references: [id], onDelete: SetNull)
   createdAt    DateTime @default(now()) @map("created_at")
 
   @@map("admin_users")
@@ -67,6 +70,7 @@ model Person {
   createdAt  DateTime @default(now()) @map("created_at")
 
   publications Publication[]
+  account      AdminUser?
 
   @@map("people")
 }
@@ -100,6 +104,8 @@ model Project {
   start     String
   end       String
   tags      String[]
+  /// The People entry of the Lab Member who added it. Empty when an admin did.
+  personId  String?  @map("person_id")
   createdAt DateTime @default(now()) @map("created_at")
 
   @@map("projects")

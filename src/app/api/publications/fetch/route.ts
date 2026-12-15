@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { requireAdmin } from '@/lib/requireAdmin';
+import { writeContent } from '@/lib/contentStore';
+import { requireMember, requireUser } from '@/lib/requireAdmin';
 import { revalidatePath } from 'next/cache';
 
 export const dynamic = 'force-dynamic';
@@ -150,11 +151,25 @@ async function fetchSerpApiScholarPublications(scholarUserId: string, apiKey: st
 }
 
 export async function POST(request: Request) {
-  const { response: denied } = await requireAdmin(request);
+  const { user, response: denied } = await requireUser(request);
   if (denied) return denied;
 
   try {
-    const { personId, scholarUrl, personName } = await request.json();
+    let { personId, scholarUrl, personName } = await request.json().catch(() => ({}));
+
+    if (user.role === 'member') {
+      // Members sync only themselves, from the profile that is saved, whatever the request says.
+      const member = await requireMember(request);
+      if (member.response) return member.response;
+      const person = await prisma.person.findUnique({ where: { id: member.personId } });
+      if (!person) return NextResponse.json({ error: 'Your profile was not found' }, { status: 404 });
+      personId = person.id;
+      personName = person.name;
+      scholarUrl = person.scholarUrl;
+      if (!scholarUrl) {
+        return NextResponse.json({ error: 'Add your Google Scholar profile under My Profile first' }, { status: 400 });
+      }
+    }
 
     if (!personId || !personName) {
       return NextResponse.json({ error: 'personId and personName are required' }, { status: 400 });
@@ -214,64 +229,45 @@ export async function POST(request: Request) {
 
     // Connect to database to sync if DB is configured
     const hasDb = !!(process.env.DATABASE_URL || process.env.POSTGRES_PRISMA_URL);
-    const finalPublications: any[] = [];
+    let finalPublications: any[] = [];
+    let versions: { previousVersion: number; version: number } | undefined;
 
-    // Find existing publications to preserve any curation (isLabRelevant / featured)
-    let existingPersonPubs: any[] = [];
-    if (hasDb) {
-      existingPersonPubs = await prisma.publication.findMany({
-        where: { personId }
-      });
-    }
-
-    for (const pub of scholarPubs) {
-      const normTitle = pub.title.toLowerCase().trim().replace(/[^\w\s]/g, '');
-      const matched = existingPersonPubs.find(
-        (ep) => ep.title.toLowerCase().trim().replace(/[^\w\s]/g, '') === normTitle
-      );
-
-      finalPublications.push({
-        id: matched?.id || `pub-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
-        title: pub.title,
-        authors: pub.authors,
-        venue: pub.venue,
-        year: pub.year,
-        type: pub.type,
-        doi: pub.doi || '',
-        url: pub.url || '',
-        featured: matched?.featured || false,
-        isLabRelevant: matched?.isLabRelevant || false,
-        personId,
-        externalId: pub.externalId
-      });
-    }
-
-    if (hasDb) {
-      // Clean up previous publications for this person (removes any old incorrect CrossRef entries)
-      await prisma.publication.deleteMany({
-        where: { personId }
+    // Keeps the curation (isLabRelevant / featured) and the day each paper was first added.
+    const mergeWith = (existing: { id: string; title: string; featured: boolean; isLabRelevant: boolean; createdAt: Date }[]) =>
+      scholarPubs.map((pub) => {
+        const normTitle = pub.title.toLowerCase().trim().replace(/[^\w\s]/g, '');
+        const matched = existing.find(
+          (ep) => ep.title.toLowerCase().trim().replace(/[^\w\s]/g, '') === normTitle
+        );
+        return {
+          id: matched?.id || `pub-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
+          title: pub.title,
+          authors: pub.authors,
+          venue: pub.venue,
+          year: pub.year,
+          type: pub.type,
+          doi: pub.doi || '',
+          url: pub.url || '',
+          featured: matched?.featured || false,
+          isLabRelevant: matched?.isLabRelevant || false,
+          personId,
+          externalId: pub.externalId,
+          createdAt: matched?.createdAt ?? new Date()
+        };
       });
 
-      // Insert the clean Google Scholar publications in a single fast batch
-      if (finalPublications.length > 0) {
-        await prisma.publication.createMany({
-          data: finalPublications.map((pub) => ({
-            id: pub.id,
-            title: pub.title,
-            authors: pub.authors,
-            venue: pub.venue,
-            year: pub.year,
-            type: pub.type,
-            doi: pub.doi,
-            url: pub.url,
-            featured: pub.featured,
-            isLabRelevant: pub.isLabRelevant,
-            externalId: pub.externalId,
-            personId
-          })),
-          skipDuplicates: true
-        });
-      }
+    if (!hasDb) {
+      finalPublications = mergeWith([]);
+    } else {
+      const saved = await writeContent(async (tx) => {
+        const merged = mergeWith(await tx.publication.findMany({ where: { personId } }));
+        // Replaces this person's papers, which also removes any old incorrect CrossRef entries
+        await tx.publication.deleteMany({ where: { personId } });
+        await tx.publication.createMany({ data: merged, skipDuplicates: true });
+        return merged;
+      });
+      finalPublications = saved.result;
+      versions = { previousVersion: saved.previousVersion, version: saved.version };
 
       revalidatePath('/', 'layout');
       revalidatePath('/people');
@@ -281,7 +277,11 @@ export async function POST(request: Request) {
     return NextResponse.json({
       success: true,
       message: `Successfully fetched ${finalPublications.length} publications from Google Scholar for ${personName}`,
-      publications: finalPublications,
+      publications: finalPublications.map(({ createdAt, ...pub }) => ({
+        ...pub,
+        addedAt: createdAt.toISOString().slice(0, 10)
+      })),
+      ...versions,
       fetchedCount: finalPublications.length
     });
   } catch (error: any) {
