@@ -1168,8 +1168,14 @@ export default function AdminPage() {
                               {/* COMMON ACTIONS COLUMN */}
                               <td>
                                 <div className="row-actions">
-                                  {adminSection === 'people' && item.hidden && (
-                                    <button onClick={() => updateItem('people', item.id, { hidden: false })}>👁️ Show</button>
+                                  {adminSection === 'people' && (
+                                    <button
+                                      title={item.hidden ? 'Show on the website' : 'Hide from the website. Nothing is deleted.'}
+                                      aria-label={`${item.hidden ? 'Show' : 'Hide'} ${item.name}`}
+                                      onClick={() => updateItem('people', item.id, { hidden: !item.hidden })}
+                                    >
+                                      {item.hidden ? '👁️ Show' : '🙈 Hide'}
+                                    </button>
                                   )}
                                   <button
                                     onClick={() => setEditingItem({ collection: adminSection, id: item.id, data: item })}

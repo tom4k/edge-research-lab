@@ -3,7 +3,7 @@ import { revalidatePath } from 'next/cache';
 import { ContentConflictError, writeCollection, writeContent } from '@/lib/contentStore';
 import { DEFAULT_THEME } from '@/lib/theme';
 import { getLabData } from '@/lib/getLabData';
-import { requireAdmin } from '@/lib/requireAdmin';
+import { requireAdmin, requireUser } from '@/lib/requireAdmin';
 import { LabData, Publication } from '@/lib/types';
 
 export const dynamic = 'force-dynamic';
@@ -25,9 +25,12 @@ function toPublicationRow(pub: Publication) {
 }
 
 export async function GET(request: Request) {
-  // Only admins get the people who are hidden from the website.
-  const isAdmin = !!request.headers.get('cookie') && !!(await requireAdmin(request)).user;
-  const data = await getLabData({ includeHidden: isAdmin });
+  // Only admins get the people who are hidden from the website. A Lab Member gets their own entry.
+  const user = request.headers.get('cookie') ? (await requireUser(request)).user : undefined;
+  const data = await getLabData({
+    includeHidden: user?.role === 'admin' || user?.role === 'superadmin',
+    ownPersonId: user?.personId ?? ''
+  });
   return NextResponse.json({ success: true, data, source: 'server' });
 }
 

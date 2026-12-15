@@ -58,7 +58,7 @@ const profileFields = (role: unknown, personId: string) =>
     ? { personId, canCreateProfile: false }
     : { personId: null, canCreateProfile: role === 'member' };
 
-/** Someone with a login is on the People page. */
+/** Shows a person again when a login is newly linked to them. */
 async function showPerson(id: string) {
   const person = await prisma.person.findUnique({ where: { id }, select: { hidden: true } });
   if (!person?.hidden) return;
@@ -181,10 +181,8 @@ export async function PUT(request: Request) {
     }
 
     // The member may have created their profile while this form was open. Then the link stays.
-    const keepsProfile =
-      role === 'member' &&
-      personId === NEW_PROFILE &&
-      !!(await prisma.adminUser.findUnique({ where: { id } }))?.personId;
+    const linkedBefore = (await prisma.adminUser.findUnique({ where: { id }, select: { personId: true } }))?.personId;
+    const keepsProfile = role === 'member' && personId === NEW_PROFILE && !!linkedBefore;
 
     const user = await prisma.adminUser.update({
       where: { id },
@@ -197,7 +195,8 @@ export async function PUT(request: Request) {
       select: publicFields
     });
 
-    if (user.personId) await showPerson(user.personId);
+    // Only a new link shows the person. Other edits leave someone hidden by hand as they are.
+    if (user.personId && user.personId !== linkedBefore) await showPerson(user.personId);
     return NextResponse.json({ success: true, user });
   } catch (error) {
     return failure(error, 'Failed to update user');
