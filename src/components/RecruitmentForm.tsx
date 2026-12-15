@@ -2,6 +2,7 @@
 
 import React, { useRef, useState } from 'react';
 import { uploadPresigned } from '@vercel/blob/client';
+import { BusyButton, ProgressBar } from '@/components/Loading';
 import {
   APPLICATION_FORM_PDF,
   DOCUMENT_FIELDS,
@@ -18,23 +19,37 @@ import {
 type Errors = Record<string, string | undefined>;
 
 /** Stores one document and returns its path. `direct` sends it to this server instead of Vercel Blob. */
-async function uploadDocument(uploadId: string, key: string, file: File, direct: boolean): Promise<string> {
+async function uploadDocument(
+  uploadId: string,
+  key: string,
+  file: File,
+  direct: boolean,
+  onSent: (bytes: number) => void
+): Promise<string> {
   if (!direct) {
     const blob = await uploadPresigned(`recruitment/${uploadId}/${key}`, file, {
       access: 'private',
       contentType: file.type,
-      handleUploadUrl: '/api/recruitment/upload'
+      handleUploadUrl: '/api/recruitment/upload',
+      onUploadProgress: ({ loaded }) => onSent(loaded)
     });
     return blob.pathname;
   }
-  const res = await fetch(`/api/recruitment/upload?uploadId=${uploadId}&field=${key}`, {
-    method: 'PUT',
-    headers: { 'Content-Type': file.type },
-    body: file
+  // fetch cannot say how much of a file has been sent, so this uses the older request object.
+  return new Promise((resolve, reject) => {
+    const request = new XMLHttpRequest();
+    request.open('PUT', `/api/recruitment/upload?uploadId=${uploadId}&field=${key}`);
+    request.setRequestHeader('Content-Type', file.type);
+    request.responseType = 'json';
+    request.upload.onprogress = (e) => onSent(e.loaded);
+    request.onload = () => {
+      const stored = request.response ?? {};
+      if (request.status >= 200 && request.status < 300 && stored.pathname) resolve(stored.pathname);
+      else reject(new Error(stored.error || 'Upload failed'));
+    };
+    request.onerror = request.onabort = () => reject(new Error('Upload failed'));
+    request.send(file);
   });
-  const stored = await res.json().catch(() => ({}));
-  if (!res.ok || !stored.pathname) throw new Error(stored.error || 'Upload failed');
-  return stored.pathname;
 }
 
 export function RecruitmentForm({ directUpload }: { directUpload: boolean }) {
@@ -45,6 +60,7 @@ export function RecruitmentForm({ directUpload }: { directUpload: boolean }) {
   const [exam, setExam] = useState('');
   const [errors, setErrors] = useState<Errors>({});
   const [progress, setProgress] = useState('');
+  const [sent, setSent] = useState(0); // the share of the documents' bytes sent so far
   const [failure, setFailure] = useState('');
   const [receipt, setReceipt] = useState<{ id: string; name: string; post: string } | null>(null);
 
@@ -85,14 +101,23 @@ export function RecruitmentForm({ directUpload }: { directUpload: boolean }) {
       uploadId.current ??= crypto.randomUUID();
       const selected = files.filter((item): item is typeof item & { file: File } => !!item.file);
       const pathnames: Record<string, string> = {};
+      const totalBytes = selected.reduce((sum, { file }) => sum + file.size, 0);
+      let finishedBytes = 0;
+      setSent(0);
       for (const [i, { field, file }] of selected.entries()) {
         setProgress(`Uploading document ${i + 1} of ${selected.length}…`);
         const previous = uploaded.current.get(field.key);
         if (previous?.file === file) {
           pathnames[field.key] = previous.pathname;
+          finishedBytes += file.size;
+          setSent(finishedBytes / totalBytes);
           continue;
         }
-        const pathname = await uploadDocument(uploadId.current, field.key, file, directUpload);
+        const pathname = await uploadDocument(uploadId.current, field.key, file, directUpload, (bytes) =>
+          setSent((finishedBytes + Math.min(bytes, file.size)) / totalBytes)
+        );
+        finishedBytes += file.size;
+        setSent(finishedBytes / totalBytes);
         uploaded.current.set(field.key, { file, pathname });
         pathnames[field.key] = pathname;
       }
@@ -278,10 +303,12 @@ export function RecruitmentForm({ directUpload }: { directUpload: boolean }) {
       </fieldset>
 
       <div className="hero-actions">
-        <button className="button" type="submit" disabled={!!progress}>
-          {progress ? 'Please wait…' : 'Submit application'}
-        </button>
+        <BusyButton type="submit" busy={!!progress} busyLabel="Please wait…">
+          Submit application
+        </BusyButton>
         <span role="status">{progress}</span>
+        {progress && <ProgressBar value={sent} label="Documents uploaded" />}
+        {progress && <small>Keep this page open until you see your application ID.</small>}
         {failure && <span className="field-error" role="alert">{failure}</span>}
       </div>
     </form>

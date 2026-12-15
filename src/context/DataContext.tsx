@@ -4,6 +4,7 @@ import React, { createContext, useContext, useState, useEffect, useCallback, use
 import { LabData, PageVisibilityMap, LabSettings, Publication } from '@/lib/types';
 import { DEFAULT_THEME, clearVisitorTheme, visitorTheme, withThemeMark } from '@/lib/theme';
 import { seedData } from '@/lib/seedData';
+import { Spinner } from '@/components/Loading';
 import { useToast } from './ToastContext';
 
 const STORAGE_KEY = 'edgesys-lab-data-v1';
@@ -12,6 +13,8 @@ export type CollectionKey = 'research' | 'people' | 'publications' | 'patents' |
 
 interface DataContextType {
   data: LabData;
+  /** True while any change is still on its way to the server. */
+  isSaving: boolean;
   saveData: (message?: string) => void;
   updateSettings: (settings: Partial<LabSettings>) => void;
   togglePageActive: (pageKey: keyof PageVisibilityMap) => void;
@@ -45,6 +48,7 @@ interface DataContextType {
 
 const DataContext = createContext<DataContextType>({
   data: seedData,
+  isSaving: false,
   saveData: () => {},
   updateSettings: () => {},
   togglePageActive: () => {},
@@ -105,9 +109,20 @@ export const DataProvider: React.FC<{ children: React.ReactNode; initialData?: L
 
   // Each save sends the whole document, so saves run one at a time to keep the newest last.
   const saveQueue = useRef<Promise<void>>(Promise.resolve());
+  const [savesLeft, setSavesLeft] = useState(0);
+  const isSaving = savesLeft > 0;
+
+  // Closing the tab now would lose the change.
+  useEffect(() => {
+    if (!isSaving) return;
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [isSaving]);
 
   const syncToDatabase = useCallback(
     (nextData: LabData, message: string) => {
+      setSavesLeft((n) => n + 1);
       saveQueue.current = saveQueue.current.then(async () => {
         try {
           const res = await fetch('/api/content', {
@@ -119,6 +134,8 @@ export const DataProvider: React.FC<{ children: React.ReactNode; initialData?: L
           toast(res.ok ? message : `Not saved: ${result.error || 'server error'}`);
         } catch {
           toast('Not saved: could not reach the server');
+        } finally {
+          setSavesLeft((n) => n - 1);
         }
       });
     },
@@ -357,6 +374,7 @@ export const DataProvider: React.FC<{ children: React.ReactNode; initialData?: L
     <DataContext.Provider
       value={{
         data,
+        isSaving,
         saveData,
         updateSettings,
         togglePageActive,
@@ -372,6 +390,14 @@ export const DataProvider: React.FC<{ children: React.ReactNode; initialData?: L
       }}
     >
       {children}
+      <div role="status">
+        {isSaving && (
+          <div className="save-status">
+            <Spinner />
+            Saving changes…
+          </div>
+        )}
+      </div>
     </DataContext.Provider>
   );
 };

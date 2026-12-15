@@ -1,18 +1,26 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { Spinner } from '@/components/Loading';
 
 interface GalleryImageUploadFieldProps {
   initialUrl?: string;
   name?: string;
+  /** Told when an upload starts and ends, so the form is not saved without the new photo. */
+  onUploadingChange?: (uploading: boolean) => void;
 }
 
-export function GalleryImageUploadField({ initialUrl = '', name = 'imageUrl' }: GalleryImageUploadFieldProps) {
+export function GalleryImageUploadField({ initialUrl = '', name = 'imageUrl', onUploadingChange }: GalleryImageUploadFieldProps) {
   const [imageUrl, setImageUrl] = useState<string>(initialUrl);
   const [previewUrl, setPreviewUrl] = useState<string>(initialUrl);
   const [isUploading, setIsUploading] = useState<boolean>(false);
   const [statusMessage, setStatusMessage] = useState<string>('');
   const [showManualUrl, setShowManualUrl] = useState<boolean>(false);
+
+  useEffect(() => {
+    onUploadingChange?.(isUploading);
+    return () => onUploadingChange?.(false);
+  }, [isUploading, onUploadingChange]);
 
   const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -115,13 +123,15 @@ export function GalleryImageUploadField({ initialUrl = '', name = 'imageUrl' }: 
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
+                gap: '8px',
                 color: '#fff',
                 fontSize: '0.82rem',
                 fontWeight: 600,
                 backdropFilter: 'blur(4px)'
               }}
             >
-              Uploading...
+              <Spinner />
+              Uploading…
             </div>
           )}
         </div>
@@ -179,6 +189,7 @@ export function GalleryImageUploadField({ initialUrl = '', name = 'imageUrl' }: 
           {/* Status feedback message */}
           {statusMessage && (
             <div
+              role="status"
               style={{
                 fontSize: '0.78rem',
                 fontWeight: 600,

@@ -61,7 +61,7 @@ export function Themed({ light, dark, alt, className = '' }: { light: string; da
   );
 }
 
-const HEARTBEAT = '89.3,67.7 112,67.7 117.6,75.7 127.3,12 139.4,92 148.2,54.7 153.9,67.7 183.8,67.7';
+export const HEARTBEAT = '89.3,67.7 112,67.7 117.6,75.7 127.3,12 139.4,92 148.2,54.7 153.9,67.7 183.8,67.7';
 
 /** The header logo: the orbit, PULSE and IIIT Kottayam. A light runs along its heartbeat line once on arrival, and again on hover. */
 export const HeaderLogo = () => (

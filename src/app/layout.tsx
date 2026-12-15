@@ -5,6 +5,7 @@ import { ToastProvider } from '@/context/ToastContext';
 import { AuthProvider } from '@/context/AuthContext';
 import { DataProvider } from '@/context/DataContext';
 import { SiteHeader } from '@/components/SiteHeader';
+import { NavigationProgress } from '@/components/NavigationProgress';
 import { SiteFooter } from '@/components/SiteFooter';
 import { getLabData } from '@/lib/getLabData';
 import { DEFAULT_THEME, visitorThemeScript } from '@/lib/theme';
@@ -55,6 +56,7 @@ export default async function RootLayout({
         <a className="skip-link" href="#main-content">
           Skip to content
         </a>
+        <NavigationProgress />
         <ToastProvider>
           <AuthProvider>
             <DataProvider initialData={initialData}>

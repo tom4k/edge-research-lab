@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import { useToast } from '@/context/ToastContext';
+import { BusyButton, PulseLoader, Spinner } from '@/components/Loading';
 import { ApplicationDocuments } from '@/components/ApplicationDocuments';
 import {
   Application,
@@ -41,22 +42,32 @@ export function RecruitmentAdmin() {
   const [problem, setProblem] = useState('');
   const [filters, setFilters] = useState<ApplicationFilters>(NO_FILTERS);
   const [openId, setOpenId] = useState<string | null>(null);
+  // Which change is being saved: 'settings', or an action and an application's ID.
+  const [busy, setBusy] = useState<string | null>(null);
   const [reviewId, setReviewId] = useState<string | null>(null);
 
-  const load = useCallback(() => {
-    callApi(API)
-      .then(setLoaded)
-      .catch((err: Error) => setProblem(err.message));
-  }, []);
-  useEffect(load, [load]);
+  const load = useCallback(
+    () =>
+      callApi(API)
+        .then(setLoaded)
+        .catch((err: Error) => setProblem(err.message)),
+    []
+  );
+  useEffect(() => {
+    load();
+  }, [load]);
 
-  const run = async (action: () => Promise<unknown>, message: string) => {
+  const run = async (key: string, action: () => Promise<unknown>, message: string) => {
+    setBusy(key);
     try {
       await action();
+      // The list shows the change only once it has been read again.
+      await load();
       toast(message);
-      load();
     } catch (err) {
       toast(err instanceof Error ? err.message : 'Request failed');
+    } finally {
+      setBusy(null);
     }
   };
 
@@ -64,6 +75,7 @@ export function RecruitmentAdmin() {
     e.preventDefault();
     const form = new FormData(e.currentTarget);
     run(
+      'settings',
       () =>
         callApi('/api/recruitment/settings', 'PUT', {
           acceptingApplications: form.get('accepting') === 'yes',
@@ -77,7 +89,7 @@ export function RecruitmentAdmin() {
   const remove = (application: Application) => {
     if (!confirm(`Permanently delete the application from ${application.name} and all its documents? This cannot be undone.`)) return;
     setOpenId(null);
-    run(() => callApi(`${API}/${application.id}`, 'DELETE'), 'Application deleted');
+    run(`delete ${application.id}`, () => callApi(`${API}/${application.id}`, 'DELETE'), 'Application deleted');
   };
 
   const reviewed = loaded?.applications.find((a) => a.id === reviewId);
@@ -110,7 +122,11 @@ export function RecruitmentAdmin() {
         )}
       </div>
 
-      {!loaded && <div className="empty-state" role="status">{problem || 'Loading applications…'}</div>}
+      {!loaded && (
+        <div className="empty-state">
+          {problem ? <span role="alert">{problem}</span> : <PulseLoader label="Loading applications…" />}
+        </div>
+      )}
 
       {loaded && (
         <>
@@ -156,7 +172,9 @@ export function RecruitmentAdmin() {
               />
             </div>
             <div className="span-2">
-              <button className="button" type="submit">Save</button>
+              <BusyButton type="submit" busy={busy === 'settings'} busyLabel="Saving…" disabled={!!busy}>
+                Save
+              </BusyButton>
             </div>
           </form>
 
@@ -262,12 +280,23 @@ export function RecruitmentAdmin() {
                             className="select"
                             aria-label={`Status of ${a.name}`}
                             value={a.status}
+                            disabled={!!busy}
                             onChange={(e) =>
-                              run(() => callApi(`${API}/${a.id}`, 'PATCH', { status: e.target.value }), 'Status updated')
+                              run(
+                                `status ${a.id}`,
+                                () => callApi(`${API}/${a.id}`, 'PATCH', { status: e.target.value }),
+                                'Status updated'
+                              )
                             }
                           >
                             {APPLICATION_STATUSES.map((s) => <option key={s}>{s}</option>)}
                           </select>
+                          {busy === `status ${a.id}` && (
+                            <small className="busy-note" role="status">
+                              <Spinner />
+                              Saving…
+                            </small>
+                          )}
                         </td>
                         <td>
                           <div className="row-actions">
@@ -275,7 +304,15 @@ export function RecruitmentAdmin() {
                             <button aria-expanded={openId === a.id} onClick={() => setOpenId(openId === a.id ? null : a.id)}>
                               {openId === a.id ? 'Hide' : 'View'}
                             </button>
-                            <button className="button-danger" onClick={() => remove(a)}>Delete</button>
+                            <BusyButton
+                              className="button-danger"
+                              busy={busy === `delete ${a.id}`}
+                              busyLabel="Deleting…"
+                              disabled={!!busy}
+                              onClick={() => remove(a)}
+                            >
+                              Delete
+                            </BusyButton>
                           </div>
                         </td>
                       </tr>
@@ -327,6 +364,7 @@ export function RecruitmentAdmin() {
           verified={reviewed.verifiedAt ? `${reviewed.verifiedBy}, ${formatTime(reviewed.verifiedAt)}` : null}
           onVerify={(verified) =>
             run(
+              `verify ${reviewed.id}`,
               () => callApi(`${API}/${reviewed.id}`, 'PATCH', { verified }),
               verified ? 'Documents marked as verified' : 'Verification removed'
             )

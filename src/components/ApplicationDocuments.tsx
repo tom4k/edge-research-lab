@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
+import { BusyButton, PulseLoader } from '@/components/Loading';
 import { MergedPart, SourceDocument, mergeDocuments } from '@/lib/mergeDocuments';
 
 interface Props {
@@ -59,8 +60,15 @@ export function ApplicationDocuments({ title, fileName, documents, verified, onV
       </div>
 
       {!merged && (
-        <div className="empty-state" role="status">
-          {problem || `Merging document ${progress + 1} of ${documents.length}…`}
+        <div className="empty-state">
+          {problem ? (
+            <span role="alert">{problem}</span>
+          ) : (
+            <PulseLoader
+              label={`Merging document ${progress + 1} of ${initialDocuments.length}…`}
+              progress={progress / initialDocuments.length}
+            />
+          )}
         </div>
       )}
 
@@ -98,13 +106,13 @@ export function ApplicationDocuments({ title, fileName, documents, verified, onV
           </a>
         )}
         {verified ? (
-          <button className="button button-small button-secondary" disabled={saving} onClick={() => changeVerified(false)}>
+          <BusyButton className="button button-small button-secondary" busy={saving} busyLabel="Removing…" onClick={() => changeVerified(false)}>
             Remove verification
-          </button>
+          </BusyButton>
         ) : (
-          <button className="button button-small" disabled={saving || !merged} onClick={() => changeVerified(true)}>
+          <BusyButton className="button button-small" busy={saving} busyLabel="Saving…" disabled={!merged} onClick={() => changeVerified(true)}>
             Verify documents
-          </button>
+          </BusyButton>
         )}
       </div>
     </dialog>

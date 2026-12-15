@@ -1,18 +1,26 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { Spinner } from '@/components/Loading';
 
 interface PersonImageUploadFieldProps {
   initialUrl?: string;
   name?: string;
+  /** Told when an upload starts and ends, so the form is not saved without the new photo. */
+  onUploadingChange?: (uploading: boolean) => void;
 }
 
-export function PersonImageUploadField({ initialUrl = '', name = 'Researcher' }: PersonImageUploadFieldProps) {
+export function PersonImageUploadField({ initialUrl = '', name = 'Researcher', onUploadingChange }: PersonImageUploadFieldProps) {
   const [imageUrl, setImageUrl] = useState<string>(initialUrl);
   const [previewUrl, setPreviewUrl] = useState<string>(initialUrl);
   const [isUploading, setIsUploading] = useState<boolean>(false);
   const [statusMessage, setStatusMessage] = useState<string>('');
   const [showManualUrl, setShowManualUrl] = useState<boolean>(false);
+
+  useEffect(() => {
+    onUploadingChange?.(isUploading);
+    return () => onUploadingChange?.(false);
+  }, [isUploading, onUploadingChange]);
 
   const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -116,12 +124,14 @@ export function PersonImageUploadField({ initialUrl = '', name = 'Researcher' }:
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
+                gap: '8px',
                 color: '#fff',
                 fontSize: '0.75rem',
                 fontWeight: 600
               }}
             >
-              Uploading...
+              <Spinner />
+              Uploading…
             </div>
           )}
         </div>
@@ -175,6 +185,7 @@ export function PersonImageUploadField({ initialUrl = '', name = 'Researcher' }:
           {/* Status / feedback message */}
           {statusMessage && (
             <div
+              role="status"
               style={{
                 fontSize: '0.78rem',
                 color: statusMessage.startsWith('✓') ? '#10b981' : statusMessage.includes('failed') ? '#ef4444' : 'var(--primary)'
