@@ -89,7 +89,7 @@ For another mail server, also set `SMTP_HOST` (default `smtp.gmail.com`) and `SM
 
 `/recruitment` shows the advertisement and the application form. Admins review applications under **Recruitment** in the console, where they can also change the closing date. The page stays hidden until it is switched on in **Page Activation**.
 
-Applicants verify their email address with a 6-digit code at `/recruitment/apply`, and can then save an unfinished application and return to it. Each address has one application. Submitting moves it from `application_drafts` to `job_applications`, after which the applicant cannot change it. Admins only see submitted applications.
+Applicants verify their email address with a 6-digit code at `/recruitment/apply`, and can then save an unfinished application and return to it. Each address has one application. Submitting moves it from `application_drafts` to `job_applications`, after which the applicant cannot change it and receives a confirmation email with the application ID. Admins only see submitted applications.
 
 Setup, in this order:
 
