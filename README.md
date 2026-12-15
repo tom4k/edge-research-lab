@@ -72,11 +72,11 @@ Add, edit and remove other admins from **User Management** in the console.
 
 ## Lab Members
 
-A Super Admin creates the login under **User Management**, with the role **Lab Member** and the person's entry on the People page. Each entry can have one login. Deleting the entry leaves the login without access to anything.
+A Super Admin creates the login under **User Management**, with the role **Lab Member**. Someone who is already on the People page gets linked to their entry. Anyone else creates their own profile at first sign-in and joins the People page when they save it. Photo, Google Scholar, LinkedIn and research interests are required. Each entry can have one login. Deleting the entry leaves the login without access, and the member cannot add themselves again unless a Super Admin allows it.
 
-Members cannot change their designation or group, choose which papers appear on the Publications page, or edit or remove a project, patent or photo once it is added. Their API routes are `/api/member/*`, `/api/upload` and `/api/publications/fetch`. Every other CMS route uses `requireAdmin`, which refuses them.
+Members can edit and delete the projects, patents and photos they added, and choose which of their own papers are lab relevant. They pick their designation and group when they create the profile. After that only an admin can change those. Their API routes are `/api/member/*`, `/api/upload` and `/api/publications/fetch`. Every other CMS route uses `requireAdmin`, which refuses them.
 
-Run `prisma/sql/20261215_lab_members.sql` on the database before deploying. Do not go back to code from before this feature while Lab Member logins exist: that code treats them as admins.
+Run `prisma/sql/20261215_lab_members.sql`, then `prisma/sql/20261215_member_profiles.sql`, on the database before deploying. Do not go back to code from before this feature while Lab Member logins exist: that code treats them as admins.
 
 ## Saving Content
 

@@ -35,6 +35,8 @@ export interface SessionUser {
   role: UserRole;
   /** The People entry a Lab Member may edit. Always empty for admins. */
   personId: string | null;
+  /** A Lab Member who still has to create their People entry. */
+  canCreateProfile: boolean;
 }
 
 type Account = Omit<SessionUser, 'role'> & { role: string };
@@ -48,7 +50,8 @@ export function toSessionUser(account: Account): SessionUser {
     name: account.name,
     email: account.email,
     role,
-    personId: role === 'member' ? account.personId : null
+    personId: role === 'member' ? account.personId : null,
+    canCreateProfile: role === 'member' && !account.personId && account.canCreateProfile
   };
 }
 

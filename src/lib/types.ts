@@ -8,6 +8,8 @@ export interface AdminUser {
   role: UserRole;
   /** The People entry a Lab Member may edit. */
   personId?: string | null;
+  /** A new Lab Member who still has to create their People entry. */
+  canCreateProfile?: boolean;
   createdAt: string;
 }
 

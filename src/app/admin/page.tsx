@@ -13,7 +13,7 @@ import { seedData } from '@/lib/seedData';
 import { BusyButton, PulseLoader, Spinner } from '@/components/Loading';
 import { PersonImageUploadField } from '@/components/PersonImageUploadField';
 import { AccountRoleFields } from '@/components/AccountRoleFields';
-import { GalleryFields, PatentFields, ProjectFields, readItemForm } from '@/components/ItemFields';
+import { DesignationFields, GalleryFields, PatentFields, ProjectFields, readItemForm } from '@/components/ItemFields';
 import { MemberDashboard } from '@/components/MemberDashboard';
 import { RecruitmentAdmin } from '@/components/RecruitmentAdmin';
 import { getUniqueLabPublications, formatLinkedInUrl } from '@/lib/publicationUtils';
@@ -398,8 +398,8 @@ export default function AdminPage() {
                                   {u.role === 'superadmin' ? '🛡️' : u.role === 'member' ? '🎓' : '👤'} {ROLE_LABELS[u.role]}
                                 </span>
                                 {u.role === 'member' && (
-                                  <small style={{ display: 'block', marginTop: '4px', color: u.personId ? 'var(--muted)' : 'var(--danger)' }}>
-                                    {u.personId ? `Edits ${data.people.find((p) => p.id === u.personId)?.name ?? 'a removed profile'}` : 'Not linked to a profile'}
+                                  <small style={{ display: 'block', marginTop: '4px', color: u.personId || u.canCreateProfile ? 'var(--muted)' : 'var(--danger)' }}>
+                                    {u.personId ? `Profile: ${data.people.find((p) => p.id === u.personId)?.name ?? 'reload to see it'}` : u.canCreateProfile ? 'Has not created a profile yet' : 'No profile, so no access'}
                                   </small>
                                 )}
                               </td>
@@ -1426,37 +1426,7 @@ export default function AdminPage() {
               {editingItem.collection === 'people' && (
                 <>
                   <div className="field"><label>Full Name</label><input className="input" name="name" defaultValue={editingItem.data?.name || ''} required /></div>
-                  <div className="field">
-                    <label>Role / Designation</label>
-                    <select className="select" name="role" defaultValue={editingItem.data?.role || 'Research Scholar'}>
-                      <option value="Lab Director">Lab Director</option>
-                      <option value="Principal Investigator">Principal Investigator</option>
-                      <option value="Co-Principal Investigator">Co-Principal Investigator</option>
-                      <option value="Assistant Professor">Assistant Professor</option>
-                      <option value="Associate Professor">Associate Professor</option>
-                      <option value="Professor">Professor</option>
-                      <option value="Postdoctoral Fellow">Postdoctoral Fellow</option>
-                      <option value="Senior Research Fellow (SRF)">Senior Research Fellow (SRF)</option>
-                      <option value="Junior Research Fellow (JRF)">Junior Research Fellow (JRF)</option>
-                      <option value="Research Scholar">Research Scholar</option>
-                      <option value="Project Associate">Project Associate</option>
-                      <option value="Project Staff">Project Staff</option>
-                      <option value="Graduate Researcher">Graduate Researcher</option>
-                      <option value="Undergraduate Researcher">Undergraduate Researcher</option>
-                      <option value="Research Intern">Research Intern</option>
-                      <option value="Alumnus">Alumnus</option>
-                    </select>
-                  </div>
-                  <div className="field">
-                    <label>Group Affiliation</label>
-                    <select className="select" name="group" defaultValue={editingItem.data?.group || 'Researchers'} required>
-                      <option value="Faculty">Faculty</option>
-                      <option value="Researchers">Researchers</option>
-                      <option value="Project Staff">Project Staff</option>
-                      <option value="Students">Students</option>
-                      <option value="Alumni">Alumni</option>
-                    </select>
-                  </div>
+                  <DesignationFields item={editingItem.data} />
                   <div className="field"><label>Email Address</label><input className="input" name="email" type="email" defaultValue={editingItem.data?.email || ''} required /></div>
                   <div className="field span-2">
                     <label>Google Scholar Profile URL (Compulsory)</label>
