@@ -98,11 +98,9 @@ export const DataProvider: React.FC<{ children: React.ReactNode; initialData?: L
   useEffect(() => {
     if (typeof document !== 'undefined' && data?.settings) {
       const mode = data.settings.themeMode || 'dark';
-      const preset = data.settings.themePreset || 'cyber-blue';
       document.documentElement.dataset.theme = mode;
-      document.documentElement.dataset.themePreset = preset;
     }
-  }, [data?.settings?.themeMode, data?.settings?.themePreset]);
+  }, [data?.settings?.themeMode]);
 
   // Each save sends the whole document, so saves run one at a time to keep the newest last.
   const saveQueue = useRef<Promise<void>>(Promise.resolve());

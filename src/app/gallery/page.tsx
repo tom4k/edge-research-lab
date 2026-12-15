@@ -4,6 +4,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { useData } from '@/context/DataContext';
 import { PageGuard } from '@/components/PageGuard';
+import { PageHeading } from '@/components/PageHeading';
 import { GalleryItem } from '@/lib/types';
 
 export default function GalleryPage() {
@@ -70,55 +71,26 @@ export default function GalleryPage() {
 
   return (
     <PageGuard pageKey="gallery" title="Gallery">
-      <div className="page">
-        {/* Page Heading */}
-        <section className="page-heading">
-          <span className="eyebrow">Visual Highlights</span>
-          <h1>Gallery</h1>
-          <p>
-            Photographs from our lab testbeds, deployments, field trials, and events.
-          </p>
-        </section>
+      <>
+        <PageHeading title="Gallery">
+          <p>Photographs of the lab, our testbeds, field trials and events.</p>
+        </PageHeading>
 
-        {/* Pure Image Gallery Grid — Large Tiles */}
-        <section className="gallery-section">
+        <section className="section section-first">
           {galleryItems.length === 0 ? (
-            <div className="empty-state">
-              <div style={{ fontSize: '2.5rem', marginBottom: '0.75rem' }}>🖼️</div>
-              <h3 style={{ fontSize: '1.3rem', marginBottom: '0.5rem' }}>No photos available</h3>
-              <p style={{ maxWidth: '480px', margin: '0 auto 1.5rem' }}>
-                The lab gallery has no images yet.
-              </p>
-            </div>
+            <div className="empty-state">No photos have been added yet.</div>
           ) : (
             <div className="gallery-grid">
               {galleryItems.map((item, index) => (
-                <article
+                <button
+                  type="button"
                   key={item.id}
                   className="gallery-card"
                   onClick={() => openLightbox(index)}
-                  tabIndex={0}
-                  role="button"
-                  aria-label="View large photo"
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault();
-                      openLightbox(index);
-                    }
-                  }}
+                  aria-label={`View larger: ${item.title || 'photo'}`}
                 >
-                  <div className="gallery-thumb-container">
-                    <img
-                      src={item.imageUrl}
-                      alt="Gallery photograph"
-                      className="gallery-thumb-img"
-                      loading="lazy"
-                    />
-                    <div className="gallery-overlay">
-                      <span>🔍</span>
-                    </div>
-                  </div>
-                </article>
+                  <img src={item.imageUrl} alt="" className="gallery-thumb-img" loading="lazy" />
+                </button>
               ))}
             </div>
           )}
@@ -182,7 +154,7 @@ export default function GalleryPage() {
                 >
                   <img
                     src={activeItem.imageUrl}
-                    alt="Gallery photo large view"
+                    alt={activeItem.caption || activeItem.title || 'Gallery photo'}
                     className={`lightbox-img ${isZoomed ? 'zoomed' : ''}`}
                     onClick={(e) => {
                       e.stopPropagation();
@@ -216,7 +188,7 @@ export default function GalleryPage() {
             </div>,
             document.body
           )}
-      </div>
+      </>
     </PageGuard>
   );
 }

@@ -2,17 +2,17 @@ import { LabData } from './types';
 
 export const seedData: LabData = {
   settings: {
-    labName: 'EdgeInt Research Lab',
-    shortName: 'EdgeInt Lab',
-    subtitle: 'Intelligence for and at the Edge',
-    tagline: 'Intelligence for and at the edge',
-    heroTitle: 'Building intelligence at the edge of the network.',
-    heroDescription: 'We design adaptive, efficient, and dependable computing systems spanning devices, vehicles, UAVs, edge servers, and the cloud.',
-    description: 'Advancing edge intelligence, distributed systems, and dependable computing.',
-    email: 'edgesys@example.edu',
+    labName: 'PULSE Lab',
+    shortName: 'PULSE',
+    subtitle: 'Pervasive Ubiquitous Learning Systems for Everyone',
+    tagline: 'Distributed intelligence with a pulse for people',
+    heroTitle: 'Distributed intelligence with a pulse for people',
+    heroDescription: 'PULSE is a research lab at IIIT Kottayam. We make phones, sensors and small machines learn and work together.',
+    description: 'A research lab for edge, cloud and AI systems that serve people.',
+    email: 'pulselab@iiitkottayam.ac.in',
     phone: '+91 00000 00000',
-    location: 'Department of Computer Science and Engineering, Your Institution',
-    website: 'https://example.edu',
+    location: 'Department of Computer Science and Engineering, IIIT Kottayam',
+    website: 'https://www.iiitkottayam.ac.in/',
     themePreset: 'cyber-blue',
     themeMode: 'dark',
     activePages: {
@@ -33,12 +33,10 @@ export const seedData: LabData = {
     { value: '3', label: 'Patents' }
   ],
   research: [
-    { id: 'res-1', title: 'Edge Intelligence', icon: 'EI', description: 'Learning, inference, and decision-making close to data sources under latency, energy, and resource constraints.', tags: ['TinyML', 'Federated Learning', 'Edge AI'] },
-    { id: 'res-2', title: 'Fog & Distributed Computing', icon: 'FD', description: 'Scalable orchestration across heterogeneous compute nodes with resilience, locality, and elastic resource management.', tags: ['Scheduling', 'Consensus', 'Resilience'] },
-    { id: 'res-3', title: 'Vehicular Edge Computing', icon: 'VE', description: 'Low-latency service provisioning for connected and autonomous mobility using roadside and airborne infrastructure.', tags: ['IoV', 'Mobility', 'V2X'] },
-    { id: 'res-4', title: 'Resource Orchestration', icon: 'RO', description: 'Optimization and reinforcement learning for placement, migration, admission control, and workload balancing.', tags: ['DRL', 'Optimization', 'Placement'] },
-    { id: 'res-5', title: 'UAV-Assisted Computing', icon: 'UA', description: 'Lifetime-aware deployment of aerial edge servers for transient demand, sparse coverage, and emergency response.', tags: ['UAV', 'Energy', 'Coverage'] },
-    { id: 'res-6', title: 'Cloud–Edge Systems', icon: 'CE', description: 'End-to-end architectures that coordinate cloud-scale analytics with responsive and privacy-aware edge services.', tags: ['Cloud', 'Kubernetes', 'MLOps'] }
+    { id: 'res-1', title: 'Edge', icon: 'Edge', description: 'Services that run on roadside units, drones and small devices, close to where the data is made.', tags: ['Vehicles', 'Drones', 'Small devices'] },
+    { id: 'res-2', title: 'Cloud', icon: 'Cloud', description: 'Sharing work across cloud and fog machines, so services keep running when parts of them fail.', tags: ['Fog', 'Scheduling', 'Resilience'] },
+    { id: 'res-3', title: 'AI', icon: 'AI', description: 'Training and running models on devices with little power, memory or network.', tags: ['TinyML', 'Federated learning'] },
+    { id: 'res-4', title: 'Community', icon: 'Community', description: 'Putting it to use in health, energy and language, where people feel the difference.', tags: ['Health', 'Energy', 'Language'] }
   ],
   people: [
     { id: 'ppl-1', name: 'Dr. Ananya Rao', role: 'Lab Director', group: 'Faculty', bio: 'Leads research in distributed optimization, edge intelligence, and dependable computing.', interests: 'Edge computing, distributed systems, reinforcement learning', email: 'ananya.rao@example.edu', image: '', scholarUrl: 'https://scholar.google.com/citations?user=sample1', linkedin: 'https://linkedin.com/in/ananya-rao' },

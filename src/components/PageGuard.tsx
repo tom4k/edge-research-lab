@@ -24,22 +24,13 @@ export const PageGuard: React.FC<PageGuardProps> = ({ pageKey, title, children }
 
   if (!activePages[pageKey]) {
     return (
-      <div className="page">
-        <section className="section">
-          <div className="empty-state">
-            <span className="eyebrow">Notice</span>
-            <h1 style={{ fontSize: '2.4rem', margin: '16px 0 8px' }}>{title} Section Currently Offline</h1>
-            <p style={{ maxWidth: '540px', margin: '0 auto 24px' }}>
-              This section has been temporarily deactivated by the lab administrator. Please check back later or contact the lab directly.
-            </p>
-            <div style={{ display: 'flex', gap: '12px', justifyContent: 'center' }}>
-              <Link href="/" className="button">
-                Return Home
-              </Link>
-            </div>
-          </div>
-        </section>
-      </div>
+      <section className="section">
+        <div className="empty-state">
+          <h1 style={{ fontSize: '32px', lineHeight: 1.2, margin: '0 0 12px' }}>{title} is not available right now</h1>
+          <p style={{ margin: '0 0 24px' }}>This page has been switched off. Please check back later.</p>
+          <Link href="/" className="button">Go to the home page</Link>
+        </div>
+      </section>
     );
   }
 

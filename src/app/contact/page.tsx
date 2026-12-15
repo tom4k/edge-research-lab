@@ -1,102 +1,72 @@
 'use client';
 
 import React from 'react';
+import Link from 'next/link';
 import { useData } from '@/context/DataContext';
+import { Globe } from '@/components/Brand';
 import { PageGuard } from '@/components/PageGuard';
+import { PageHeading } from '@/components/PageHeading';
 
 export default function ContactPage() {
   const { data } = useData();
   const s = data.settings;
+  const faculty = data.people.filter((p) => p.group === 'Faculty' && p.email);
 
   return (
     <PageGuard pageKey="contact" title="Contact">
-      <div className="page">
-        <section className="page-heading">
-          <span className="eyebrow">Contact</span>
-          <h1>Start a research conversation.</h1>
-          <p>
-            Contact us regarding collaboration, doctoral research, internships, funded projects, invited talks, or access to research outputs.
-          </p>
-        </section>
+      <PageHeading title="Tell us what you are trying to do">
+        <p>If you are a student, say what you have worked on so far.</p>
+      </PageHeading>
 
-        <section className="section">
-          <div className="contact-panel" style={{ maxWidth: '800px', margin: '0 auto' }}>
-            <span className="eyebrow">Lab information</span>
-            <h2 style={{ fontSize: '1.8rem', marginTop: '0.5rem', marginBottom: '1.5rem', color: '#fff' }}>
-              {s.labName}
-            </h2>
-
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '2rem', marginBottom: '2rem' }}>
-              <div>
-                <strong style={{ display: 'block', color: '#fff', marginBottom: '0.35rem', fontSize: '0.95rem' }}>
-                  Location
-                </strong>
-                <p style={{ margin: 0, lineHeight: '1.6' }}>{s.location}</p>
-              </div>
-
-              <div>
-                <strong style={{ display: 'block', color: '#fff', marginBottom: '0.35rem', fontSize: '0.95rem' }}>
-                  Email
-                </strong>
-                <p style={{ margin: 0 }}>
-                  <a
-                    href={`mailto:${s.email}`}
-                    style={{ color: '#60a5fa', textDecoration: 'none', fontWeight: 500 }}
-                  >
-                    {s.email}
-                  </a>
+      <section className="contact-layout">
+        <ul className="rows">
+          <li>
+            <h3>Write to the lab</h3>
+            <p>For anything general, including project ideas and visits.</p>
+            <a className="link" href={`mailto:${s.email}`}>{s.email}</a>
+            {s.phone && (
+              <>
+                <br />
+                <a className="link" href={`tel:${s.phone.replace(/[^\d+]/g, '')}`}>{s.phone}</a>
+              </>
+            )}
+          </li>
+          {s.activePages?.recruitment && (
+            <li>
+              <h3>Apply for a research post</h3>
+              <p>Use the online form on the openings page.</p>
+              <Link className="link" href="/recruitment">See the openings</Link>
+            </li>
+          )}
+          {faculty.length > 0 && (
+            <li>
+              <h3>Work with a faculty member</h3>
+              {faculty.map((person) => (
+                <p key={person.id}>
+                  {person.name}
+                  <br />
+                  <a className="link" href={`mailto:${person.email}`}>{person.email}</a>
                 </p>
-              </div>
-
-              {s.phone && (
-                <div>
-                  <strong style={{ display: 'block', color: '#fff', marginBottom: '0.35rem', fontSize: '0.95rem' }}>
-                    Phone
-                  </strong>
-                  <p style={{ margin: 0, lineHeight: '1.6' }}>
-                    <a
-                      href={`tel:${s.phone.replace(/[^\d+]/g, '')}`}
-                      style={{ color: '#b8c7db', textDecoration: 'none' }}
-                    >
-                      {s.phone}
-                    </a>
-                  </p>
-                </div>
-              )}
-            </div>
-
-            <div style={{ borderTop: '1px solid rgba(255, 255, 255, 0.1)', paddingTop: '1.5rem', marginTop: '1.5rem' }}>
-              <strong style={{ display: 'block', color: '#fff', marginBottom: '0.5rem', fontSize: '0.95rem' }}>
-                Research focus
-              </strong>
-              <p style={{ margin: 0, lineHeight: '1.7' }}>
-                Edge computing, fog computing, distributed systems, intelligent orchestration, IoT, and vehicular computing.
-              </p>
-            </div>
-
-            <div style={{ marginTop: '2rem', display: 'flex', gap: '1rem', flexWrap: 'wrap' }}>
-              <a
-                className="button button-primary"
-                href={`mailto:${s.email}`}
-                style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem' }}
-              >
-                Send Email
-              </a>
-              {s.website && (
-                <a
-                  className="button button-outline"
-                  href={s.website.startsWith('http') ? s.website : `https://${s.website}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  style={{ borderColor: 'rgba(255, 255, 255, 0.2)', color: '#fff' }}
-                >
-                  Institute website
-                </a>
-              )}
-            </div>
+              ))}
+            </li>
+          )}
+          <li>
+            <h3>Visit</h3>
+            <address>{s.location}</address>
+            {/^https?:\/\//.test(s.website) && (
+              <a className="link" href={s.website} target="_blank" rel="noopener noreferrer">Institute website</a>
+            )}
+          </li>
+        </ul>
+        <div className="contact-globe">
+          <div>
+            <Globe alt="Globe showing India, with Kottayam marked" />
+            <div className="contact-line" />
+            <div className="contact-pin" />
+            <div className="contact-place">Kottayam, Kerala</div>
           </div>
-        </section>
-      </div>
+        </div>
+      </section>
     </PageGuard>
   );
 }

@@ -1,12 +1,56 @@
 'use client';
 
 import React, { useState, useMemo } from 'react';
+import Link from 'next/link';
 import { useData } from '@/context/DataContext';
 import { PageGuard } from '@/components/PageGuard';
 import { PersonPublicationsModal } from '@/components/PersonPublicationsModal';
-import { ThemeAvatar } from '@/components/ThemeAvatar';
+import { PageHeading } from '@/components/PageHeading';
+import { PersonCard } from '@/components/PersonCard';
+import { Portrait } from '@/components/Portrait';
+import { between, pointOn, spread } from '@/components/Brand';
 import { Person } from '@/lib/types';
-import { formatLinkedInUrl } from '@/lib/publicationUtils';
+
+const GROUP_ORDER = ['Faculty', 'Researchers', 'Project Staff', 'Students', 'Alumni'];
+
+// A small lab fits on the orbit: the end angle and the portrait size for each number of people.
+const ORBIT: Record<number, { from: number; size: number }> = {
+  1: { from: 90, size: 19 },
+  2: { from: 115, size: 19 },
+  3: { from: 128, size: 19 },
+  4: { from: 136, size: 16 },
+  5: { from: 140, size: 13 }
+};
+const CX = 50;
+const CY = 60;
+const RADIUS = 48;
+
+function PeopleOrbit({ people }: { people: Person[] }) {
+  const { from, size } = ORBIT[people.length];
+  const angles = spread(people.length, from, 180 - from);
+  return (
+    <div className="people-orbit" aria-hidden="true">
+      <div className="people-stage">
+        <div className="orbit-ring" style={{ left: `${CX - RADIUS}cqw`, top: `${CY - RADIUS}cqw`, width: `${RADIUS * 2}cqw`, height: `${RADIUS * 2}cqw` }} />
+        {between(angles).map((angle) => {
+          const { x, y } = pointOn(CX, CY, RADIUS, angle);
+          return <div key={angle} className="orbit-dot" style={{ left: `${x - 0.55}cqw`, top: `${y - 0.55}cqw` }} />;
+        })}
+        {people.map((person, i) => {
+          const { x, y } = pointOn(CX, CY, RADIUS, angles[i]);
+          return (
+            <Portrait
+              key={person.id}
+              src={person.image}
+              name={person.name}
+              style={{ left: `${x - size / 2}cqw`, top: `${y - size / 2}cqw`, width: `${size}cqw`, height: `${size}cqw` }}
+            />
+          );
+        })}
+      </div>
+    </div>
+  );
+}
 
 export default function PeoplePage() {
   const { data } = useData();
@@ -15,7 +59,8 @@ export default function PeoplePage() {
   const [modalPerson, setModalPerson] = useState<Person | null>(null);
 
   const groups = useMemo(() => {
-    return ['All', ...Array.from(new Set(data.people.map((p) => p.group)))];
+    const order = (group: string) => (GROUP_ORDER.indexOf(group) + 1) || GROUP_ORDER.length;
+    return ['All', ...Array.from(new Set(data.people.map((p) => p.group))).sort((a, b) => order(a) - order(b))];
   }, [data.people]);
 
   const filteredPeople = useMemo(() => {
@@ -37,127 +82,76 @@ export default function PeoplePage() {
     });
   };
 
-  const initials = (name: string) => {
-    return name
-      .split(/\s+/)
-      .filter(Boolean)
-      .slice(0, 2)
-      .map((x) => x[0])
-      .join('')
-      .toUpperCase() || 'RL';
-  };
+  const recruiting = data.settings.activePages?.recruitment;
+  const onOrbit = data.people.length > 0 && data.people.length <= 5;
+  const card = (person: Person) => (
+    <PersonCard key={person.id} person={person} onShowPublications={() => setModalPerson(person)} />
+  );
 
   return (
     <PageGuard pageKey="people" title="People">
-      <div className="page">
-        <section className="page-heading">
-          <span className="eyebrow">People</span>
-          <h1>A multidisciplinary research community.</h1>
-          <p>
-            Meet the faculty, research scholars, project staff, students, alumni, and collaborators who shape the lab.
-          </p>
-        </section>
+      <PageHeading title="People">
+        <p>The faculty, scholars, staff and students who do the work.</p>
+      </PageHeading>
 
-        <section className="section">
-          <div className="toolbar">
-            <input
-              className="input"
-              type="search"
-              placeholder="Search people or interests..."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-            />
-            <select
-              className="select"
-              value={selectedGroup}
-              onChange={(e) => setSelectedGroup(e.target.value)}
-            >
-              {groups.map((g) => (
-                <option key={g} value={g}>
-                  {g}
-                </option>
-              ))}
-            </select>
+      {onOrbit && <PeopleOrbit people={data.people} />}
+
+      <section className="section section-first">
+        {onOrbit ? (
+          <div className="people-grid with-orbit" style={{ '--count': data.people.length } as React.CSSProperties}>
+            {data.people.map(card)}
           </div>
-
-          {filteredPeople.length > 0 ? (
-            <div className="grid grid-3">
-              {filteredPeople.map((person) => {
-                return (
-                  <article key={person.id} className="card people-card">
-                    <ThemeAvatar src={person.image} name={person.name} />
-                    <div className="person-body">
-                      <div className="person-role">
-                        {person.group} · {person.role}
-                      </div>
-                      <h3>{person.name}</h3>
-                      <div className="card-meta">
-                        {String(person.interests || '')
-                          .split(',')
-                          .filter(Boolean)
-                          .slice(0, 3)
-                          .map((x, i) => (
-                            <span key={i} className="tag">
-                              {x.trim()}
-                            </span>
-                          ))}
-                      </div>
-                      <div className="person-actions">
-                        <div className="person-contact-buttons">
-                          {person.email && (
-                            <a
-                              className="button button-small button-outline person-btn person-email-btn"
-                              href={`mailto:${person.email}`}
-                              title={`Email ${person.name}`}
-                            >
-                              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ flexShrink: 0 }}>
-                                <rect width="20" height="16" x="2" y="4" rx="2" />
-                                <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
-                              </svg>
-                              <span>Email</span>
-                            </a>
-                          )}
-                          {person.linkedin && (
-                            <a
-                              className="button button-small button-outline person-btn person-linkedin-btn"
-                              href={formatLinkedInUrl(person.linkedin)}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              title={`${person.name} on LinkedIn`}
-                            >
-                              <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" style={{ flexShrink: 0 }}>
-                                <path d="M19 3a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h14m-.5 15.5v-5.3a3.26 3.26 0 0 0-3.26-3.26c-.85 0-1.84.52-2.28 1.3v-1.11h-2.79v8.37h2.79v-4.93c0-.77.62-1.4 1.39-1.4a1.4 1.4 0 0 1 1.4 1.4v4.93h2.75M6.46 10.9v8.37H9.2V10.9H6.46M7.83 6.45a1.62 1.62 0 0 0-1.63 1.63c0 .9.73 1.63 1.63 1.63.9 0 1.63-.73 1.63-1.63 0-.9-.73-1.63-1.63-1.63Z" />
-                              </svg>
-                              <span>LinkedIn</span>
-                            </a>
-                          )}
-                        </div>
-                        <button
-                          className="button button-small button-outline person-pubs-btn"
-                          onClick={() => setModalPerson(person)}
-                        >
-                          Publications
-                        </button>
-                      </div>
-                    </div>
-                  </article>
-                );
-              })}
+        ) : (
+          <>
+            <div className="toolbar">
+              <input
+                className="input"
+                type="search"
+                aria-label="Search people"
+                placeholder="Search by name or interest"
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+              />
+              <select className="select" aria-label="Group" value={selectedGroup} onChange={(e) => setSelectedGroup(e.target.value)}>
+                {groups.map((g) => <option key={g} value={g}>{g === 'All' ? 'Everyone' : g}</option>)}
+              </select>
             </div>
-          ) : (
-            <div className="empty-state">No matching people found.</div>
-          )}
-        </section>
-
-        {modalPerson && (
-          <PersonPublicationsModal
-            isOpen={!!modalPerson}
-            onClose={() => setModalPerson(null)}
-            personName={modalPerson.name}
-            publications={getPersonPublications(modalPerson)}
-          />
+            {groups.slice(1).map((group) => {
+              const members = filteredPeople.filter((p) => p.group === group);
+              return members.length > 0 && (
+                <React.Fragment key={group}>
+                  <h2 className="people-group">{group}</h2>
+                  <div className="people-grid">{members.map(card)}</div>
+                </React.Fragment>
+              );
+            })}
+            {filteredPeople.length === 0 && (
+              <div className="empty-state">{data.people.length ? 'No one matches your search.' : 'No people have been added yet.'}</div>
+            )}
+          </>
         )}
-      </div>
+      </section>
+
+      {recruiting && (
+        <section className="section section-first">
+          <div className="callout">
+            <div>
+              <h2>Join the lab</h2>
+              <p>See the research posts we are recruiting for and how to apply.</p>
+            </div>
+            <Link className="button" href="/recruitment">See the openings</Link>
+          </div>
+        </section>
+      )}
+
+      {modalPerson && (
+        <PersonPublicationsModal
+          isOpen={!!modalPerson}
+          onClose={() => setModalPerson(null)}
+          personName={modalPerson.name}
+          publications={getPersonPublications(modalPerson)}
+        />
+      )}
     </PageGuard>
   );
 }

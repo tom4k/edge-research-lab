@@ -4,70 +4,45 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useData } from '@/context/DataContext';
+import { Wordmark } from '@/components/Brand';
+import { getNavItems } from '@/lib/navigation';
 
 export const SiteHeader: React.FC = () => {
   const { data } = useData();
   const pathname = usePathname();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
-  const s = data.settings;
-  if (pathname?.startsWith('/admin')) {
-    return null;
-  }
-  const activePages = s.activePages || {
-    research: true,
-    people: true,
-    publications: true,
-    projects: true,
-    news: true,
-    contact: true
-  };
-
-  const navItems = [
-    { href: '/', label: 'Home', active: pathname === '/' },
-    ...(activePages.research ? [{ href: '/research', label: 'Research', active: pathname === '/research' }] : []),
-    ...(activePages.people ? [{ href: '/people', label: 'People', active: pathname === '/people' }] : []),
-    ...(activePages.publications ? [{ href: '/publications', label: 'Publications', active: pathname === '/publications' }] : []),
-    ...(activePages.patents !== false ? [{ href: '/patents', label: 'Patents', active: pathname === '/patents' }] : []),
-    ...(activePages.gallery !== false ? [{ href: '/gallery', label: 'Gallery', active: pathname === '/gallery' }] : []),
-    ...(activePages.projects ? [{ href: '/projects', label: 'Projects', active: pathname === '/projects' }] : []),
-    ...(activePages.news ? [{ href: '/news', label: 'News', active: pathname === '/news' }] : []),
-    ...(activePages.recruitment ? [{ href: '/recruitment', label: 'Recruitment', active: pathname === '/recruitment' }] : []),
-    ...(activePages.contact ? [{ href: '/contact', label: 'Contact', active: pathname === '/contact' }] : [])
-  ];
+  if (pathname?.startsWith('/admin')) return null;
 
   return (
-    <header className="site-header" id="site-header">
-      <Link className="brand" href="/" aria-label={`${s.labName} home`}>
-        <img
-          src="/images/logo.png"
-          alt={s.labName}
-          className="site-logo site-logo-dark"
-        />
-        <img
-          src="/images/logo-light.png"
-          alt={s.labName}
-          className="site-logo site-logo-light"
-        />
+    <header
+      className="site-header"
+      id="site-header"
+      onKeyDown={(e) => {
+        if (e.key === 'Escape') setMobileMenuOpen(false);
+      }}
+    >
+      <Link className="brand" href="/" aria-label={`${data.settings.labName} home`} onClick={() => setMobileMenuOpen(false)}>
+        <Wordmark />
       </Link>
 
       <button
+        type="button"
         className="menu-toggle"
         onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
         aria-expanded={mobileMenuOpen}
-        aria-label="Open navigation"
+        aria-controls="primary-nav"
       >
-        <span />
-        <span />
-        <span />
+        {mobileMenuOpen ? 'Close' : 'Menu'}
       </button>
 
-      <nav className={`primary-nav ${mobileMenuOpen ? 'open' : ''}`} aria-label="Primary navigation">
-        {navItems.map((item) => (
+      <nav id="primary-nav" className={`primary-nav ${mobileMenuOpen ? 'open' : ''}`} aria-label="Primary navigation">
+        {getNavItems(data.settings.activePages).map((item) => (
           <Link
             key={item.href}
             href={item.href}
-            className={item.active ? 'active' : ''}
+            className={pathname === item.href ? 'active' : ''}
+            aria-current={pathname === item.href ? 'page' : undefined}
             onClick={() => setMobileMenuOpen(false)}
           >
             {item.label}
