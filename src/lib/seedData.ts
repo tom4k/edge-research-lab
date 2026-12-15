@@ -14,7 +14,7 @@ export const seedData: LabData = {
     location: 'Department of Computer Science and Engineering, IIIT Kottayam',
     website: 'https://www.iiitkottayam.ac.in/',
     themePreset: 'cyber-blue',
-    themeMode: 'dark',
+    themeMode: 'light',
     activePages: {
       research: true,
       people: true,

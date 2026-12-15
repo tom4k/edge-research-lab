@@ -7,6 +7,7 @@ import { useData } from '@/context/DataContext';
 import { useToast } from '@/context/ToastContext';
 import { THEME_ICONS, iconFor } from '@/components/Brand';
 import { PageVisibilityMap, UserRole } from '@/lib/types';
+import { DEFAULT_THEME } from '@/lib/theme';
 import { seedData } from '@/lib/seedData';
 import { PersonImageUploadField } from '@/components/PersonImageUploadField';
 import { GalleryImageUploadField } from '@/components/GalleryImageUploadField';
@@ -408,43 +409,15 @@ export default function AdminPage() {
                     className="card"
                     style={{
                       cursor: 'pointer',
-                      borderColor: (data.settings.themeMode || 'dark') === 'dark' ? 'var(--primary)' : 'var(--line)',
-                      borderWidth: (data.settings.themeMode || 'dark') === 'dark' ? '2px' : '1px',
-                      background: (data.settings.themeMode || 'dark') === 'dark' ? 'color-mix(in srgb, var(--primary) 10%, var(--surface))' : 'var(--surface)'
-                    }}
-                    onClick={() => updateSettings({ themeMode: 'dark' })}
-                  >
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
-                      <strong style={{ fontSize: '1.05rem' }}>Dark Mode</strong>
-                      {(data.settings.themeMode || 'dark') === 'dark' && (
-                        <span className="tag" style={{ background: 'var(--primary)', color: 'white' }}>Active Default</span>
-                      )}
-                    </div>
-                    <p style={{ fontSize: '0.88rem', color: 'var(--muted)', marginBottom: '14px' }}>
-                      White text on deep navy.
-                    </p>
-                    <button
-                      type="button"
-                      className={`button button-small ${(data.settings.themeMode || 'dark') === 'dark' ? 'button-secondary' : 'button-outline'}`}
-                      disabled={(data.settings.themeMode || 'dark') === 'dark'}
-                    >
-                      {(data.settings.themeMode || 'dark') === 'dark' ? 'Currently Applied' : 'Set as Active'}
-                    </button>
-                  </div>
-
-                  <div
-                    className="card"
-                    style={{
-                      cursor: 'pointer',
-                      borderColor: (data.settings.themeMode || 'dark') === 'light' ? 'var(--primary)' : 'var(--line)',
-                      borderWidth: (data.settings.themeMode || 'dark') === 'light' ? '2px' : '1px',
-                      background: (data.settings.themeMode || 'dark') === 'light' ? 'color-mix(in srgb, var(--primary) 10%, var(--surface))' : 'var(--surface)'
+                      borderColor: (data.settings.themeMode || DEFAULT_THEME) === 'light' ? 'var(--primary)' : 'var(--line)',
+                      borderWidth: (data.settings.themeMode || DEFAULT_THEME) === 'light' ? '2px' : '1px',
+                      background: (data.settings.themeMode || DEFAULT_THEME) === 'light' ? 'color-mix(in srgb, var(--primary) 10%, var(--surface))' : 'var(--surface)'
                     }}
                     onClick={() => updateSettings({ themeMode: 'light' })}
                   >
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
                       <strong style={{ fontSize: '1.05rem' }}>Light Mode</strong>
-                      {(data.settings.themeMode || 'dark') === 'light' && (
+                      {(data.settings.themeMode || DEFAULT_THEME) === 'light' && (
                         <span className="tag" style={{ background: 'var(--primary)', color: 'white' }}>Active</span>
                       )}
                     </div>
@@ -453,10 +426,38 @@ export default function AdminPage() {
                     </p>
                     <button
                       type="button"
-                      className={`button button-small ${(data.settings.themeMode || 'dark') === 'light' ? 'button-secondary' : 'button-outline'}`}
-                      disabled={(data.settings.themeMode || 'dark') === 'light'}
+                      className={`button button-small ${(data.settings.themeMode || DEFAULT_THEME) === 'light' ? 'button-secondary' : 'button-outline'}`}
+                      disabled={(data.settings.themeMode || DEFAULT_THEME) === 'light'}
                     >
-                      {(data.settings.themeMode || 'dark') === 'light' ? 'Currently Applied' : 'Set as Active'}
+                      {(data.settings.themeMode || DEFAULT_THEME) === 'light' ? 'Currently Applied' : 'Set as Active'}
+                    </button>
+                  </div>
+
+                  <div
+                    className="card"
+                    style={{
+                      cursor: 'pointer',
+                      borderColor: (data.settings.themeMode || DEFAULT_THEME) === 'dark' ? 'var(--primary)' : 'var(--line)',
+                      borderWidth: (data.settings.themeMode || DEFAULT_THEME) === 'dark' ? '2px' : '1px',
+                      background: (data.settings.themeMode || DEFAULT_THEME) === 'dark' ? 'color-mix(in srgb, var(--primary) 10%, var(--surface))' : 'var(--surface)'
+                    }}
+                    onClick={() => updateSettings({ themeMode: 'dark' })}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
+                      <strong style={{ fontSize: '1.05rem' }}>Dark Mode</strong>
+                      {(data.settings.themeMode || DEFAULT_THEME) === 'dark' && (
+                        <span className="tag" style={{ background: 'var(--primary)', color: 'white' }}>Active</span>
+                      )}
+                    </div>
+                    <p style={{ fontSize: '0.88rem', color: 'var(--muted)', marginBottom: '14px' }}>
+                      White text on deep navy.
+                    </p>
+                    <button
+                      type="button"
+                      className={`button button-small ${(data.settings.themeMode || DEFAULT_THEME) === 'dark' ? 'button-secondary' : 'button-outline'}`}
+                      disabled={(data.settings.themeMode || DEFAULT_THEME) === 'dark'}
+                    >
+                      {(data.settings.themeMode || DEFAULT_THEME) === 'dark' ? 'Currently Applied' : 'Set as Active'}
                     </button>
                   </div>
                 </div>
@@ -525,9 +526,9 @@ export default function AdminPage() {
               </div>
               <div className="field">
                 <label>Appearance Mode</label>
-                <select className="select" name="themeMode" defaultValue={data.settings.themeMode || 'dark'}>
-                  <option value="dark">Dark Mode (Default)</option>
-                  <option value="light">Light Mode</option>
+                <select className="select" name="themeMode" defaultValue={data.settings.themeMode || DEFAULT_THEME}>
+                  <option value="light">Light Mode (Default)</option>
+                  <option value="dark">Dark Mode</option>
                 </select>
               </div>
               <div className="field span-2">

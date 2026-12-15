@@ -7,6 +7,7 @@ import { DataProvider } from '@/context/DataContext';
 import { SiteHeader } from '@/components/SiteHeader';
 import { SiteFooter } from '@/components/SiteFooter';
 import { getLabData } from '@/lib/getLabData';
+import { DEFAULT_THEME } from '@/lib/theme';
 
 export const revalidate = 0;
 
@@ -43,7 +44,7 @@ export default async function RootLayout({
       lang="en"
       className={`${display.variable} ${body.variable} ${mono.variable}`}
       data-scroll-behavior="smooth"
-      data-theme={initialData.settings.themeMode || 'dark'}
+      data-theme={initialData.settings.themeMode || DEFAULT_THEME}
     >
       <body>
         <a className="skip-link" href="#main-content">

@@ -2,6 +2,7 @@ import { prisma } from '@/lib/prisma';
 import { sql } from '@/lib/db';
 import { seedData } from '@/lib/seedData';
 import { LabData } from '@/lib/types';
+import { savedTheme } from '@/lib/theme';
 import { getUniqueLabPublications, formatPublicationMilestone } from '@/lib/publicationUtils';
 
 export async function getLabData(): Promise<LabData> {
@@ -97,7 +98,7 @@ export async function getLabData(): Promise<LabData> {
         location: settingsDb.location,
         website: settingsDb.website,
         themePreset: settingsDb.themePreset || 'cyber-blue',
-        themeMode: (settingsDb.themeMode as 'light' | 'dark') || 'dark',
+        themeMode: savedTheme(settingsDb),
         activePages
       },
       stats: [
