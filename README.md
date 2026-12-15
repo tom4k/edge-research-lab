@@ -1,6 +1,6 @@
 # EdgeSys Research Lab Website (Next.js + Prisma ORM)
 
-A modern, responsive research-lab web application prototype built with **Next.js 14 App Router**, **TypeScript**, **Prisma ORM**, and a JWT-authenticated administrator dashboard ready to deploy to **Vercel**.
+A modern, responsive research-lab web application prototype built with **Next.js 16 App Router**, **TypeScript**, **Prisma ORM**, and a JWT-authenticated administrator dashboard ready to deploy to **Vercel**.
 
 ## Included Features
 
