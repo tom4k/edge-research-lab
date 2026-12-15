@@ -3,8 +3,10 @@ import { createReadStream } from 'fs';
 import { mkdir, open, readdir, rename, rm, stat, unlink } from 'fs/promises';
 import path from 'path';
 import { Readable } from 'stream';
+import { del, get, head, list, put } from '@vercel/blob';
 
-// Server-only: files live in folders on this machine, outside the app, so deploying never touches them.
+// Server-only. Production (the institute server) sets STORAGE_DIR and keeps files in folders outside
+// the app, so deploying never touches them. The test site on Vercel has no STORAGE_DIR and uses Blob.
 //   $STORAGE_DIR/public   site images, served at /uploads/<name>
 //   $STORAGE_DIR/private  applicants' documents, only ever streamed to signed-in admins
 
@@ -13,7 +15,13 @@ const root = () => {
   return dir && path.isAbsolute(dir) ? dir : null;
 };
 
-export const isStorageReady = () => !!root();
+export const usesLocalFiles = () => !!root();
+
+/** The private Blob store. There is deliberately no fallback to BLOB_STORE_ID: that store is public. */
+export const getPrivateStoreId = () => process.env.RECRUITMENT_BLOB_STORE_ID || null;
+
+/** Whether applicants' documents can be stored. */
+export const isStorageReady = () => usesLocalFiles() || !!getPrivateStoreId();
 
 const PUBLIC_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
 const PRIVATE_PATH = /^recruitment\/[0-9a-f-]{36}\/[a-z0-9_]+-[A-Za-z0-9]+$/;
@@ -60,6 +68,7 @@ async function read(file: string | null) {
 }
 
 export async function savePublicFile(name: string, body: ReadableStream<Uint8Array>, maxBytes: number) {
+  if (!usesLocalFiles()) return (await put(`avatars/${name}`, body, { access: 'public' })).url;
   const file = publicFile(name);
   if (!file) throw new Error('File storage is not configured');
   await save(file, body, maxBytes);
@@ -77,10 +86,32 @@ export async function savePrivateFile(prefix: string, body: ReadableStream<Uint8
   return pathname;
 }
 
-export const readPrivateFile = (pathname: string) => read(privateFile(pathname));
+export async function readPrivateFile(pathname: string): Promise<{ stream: ReadableStream<Uint8Array> } | null> {
+  if (usesLocalFiles()) return read(privateFile(pathname));
+  const storeId = getPrivateStoreId();
+  const blob = storeId && (await get(pathname, { access: 'private', storeId, useCache: false }));
+  return blob && blob.stream ? { stream: blob.stream } : null;
+}
+
+async function inspectBlob(pathname: string) {
+  const storeId = getPrivateStoreId();
+  const info = storeId && (await head(pathname, { storeId }).catch(() => null));
+  const blob = info && (await readPrivateFile(pathname));
+  if (!info || !blob) return null;
+  const reader = blob.stream.getReader();
+  const start: number[] = [];
+  while (start.length < 4) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    start.push(...value.subarray(0, 8));
+  }
+  await reader.cancel().catch(() => {});
+  return { size: info.size, start: new Uint8Array(start) };
+}
 
 /** The size and first bytes of a stored document, or null when there is none. */
 export async function inspectPrivateFile(pathname: string) {
+  if (!usesLocalFiles()) return inspectBlob(pathname);
   const target = privateFile(pathname);
   const file = target && (await open(target, 'r').catch(() => null));
   if (!file) return null;
@@ -95,6 +126,12 @@ export async function inspectPrivateFile(pathname: string) {
 
 /** Removes every document of one submission. */
 export async function deletePrivateFolder(uploadId: string) {
+  const storeId = getPrivateStoreId();
+  if (!usesLocalFiles() && storeId) {
+    const { blobs } = await list({ prefix: `recruitment/${uploadId}/`, storeId });
+    if (blobs.length) await del(blobs.map((blob) => blob.pathname), { storeId });
+    return;
+  }
   const dir = root();
   if (!dir || !/^[0-9a-f-]{36}$/.test(uploadId)) throw new Error('File storage is not configured');
   const folder = path.join(dir, 'private', 'recruitment', uploadId);

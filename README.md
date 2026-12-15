@@ -83,7 +83,7 @@ Add, edit and remove other admins from **User Management** in the console.
 Setup, in this order:
 
 1. Run `prisma/sql/20261215_recruitment_and_news.sql`, then `prisma/sql/20261215_application_verification.sql`, on the database before deploying.
-2. Set `STORAGE_DIR` (see below). The form stays closed without it.
+2. On the institute server, set `STORAGE_DIR` (see above). On Vercel, connect a **private** Blob store with `vercel storage connect <store> --prefix RECRUITMENT_BLOB`. The form stays closed without one of them.
 3. Optional: to email the lab about each application, set `RESEND_API_KEY`, `RECRUITMENT_NOTIFY_FROM` (an address on a domain verified in Resend) and `RECRUITMENT_NOTIFY_TO`. The email contains no applicant details.
 
 ## Deployment

@@ -1,14 +1,17 @@
 import { NextResponse } from 'next/server';
+import { issueSignedToken } from '@vercel/blob';
+import { handleUploadPresigned, HandleUploadPresignedBody } from '@vercel/blob/client';
 import { DOCUMENT_FIELDS, contentTypesFor } from '@/lib/recruitment';
 import { getIntake, isUploadId, uploadPathFor } from '@/lib/recruitmentServer';
-import { FileTooLargeError, savePrivateFile } from '@/lib/storage';
+import { FileTooLargeError, getPrivateStoreId, savePrivateFile, usesLocalFiles } from '@/lib/storage';
 
 export const dynamic = 'force-dynamic';
 
 const reject = (error: string, status = 400) => NextResponse.json({ error }, { status });
 
-/** Public: stores one document, sent as the request body, in the private folder. */
+/** Institute server: stores one document, sent as the request body, in the private folder. */
 export async function PUT(request: Request) {
+  if (!usesLocalFiles()) return reject('This document cannot be uploaded.', 404);
   if ((await getIntake()).state !== 'open') return reject('Applications are not being accepted.', 403);
 
   const query = new URL(request.url).searchParams;
@@ -26,5 +29,39 @@ export async function PUT(request: Request) {
     if (error instanceof FileTooLargeError) return reject(`This file is larger than ${field.maxMb} MB.`, 413);
     console.error('Upload failed:', error instanceof Error ? error.message : 'unknown error');
     return reject('This document could not be stored.', 500);
+  }
+}
+
+/** Vercel: issues a short-lived URL that lets the browser upload one document to the private store. */
+export async function POST(request: Request) {
+  const storeId = getPrivateStoreId();
+  if (usesLocalFiles() || !storeId) return reject('This document cannot be uploaded.', 404);
+  if ((await getIntake()).state !== 'open') return reject('Applications are not being accepted.', 403);
+
+  try {
+    const body = (await request.json()) as HandleUploadPresignedBody;
+    const result = await handleUploadPresigned({
+      body,
+      request,
+      webhookPublicKey: process.env.RECRUITMENT_BLOB_WEBHOOK_PUBLIC_KEY,
+      getSignedToken: async (pathname) => {
+        const [, uploadId, key] = pathname.split('/');
+        const field = DOCUMENT_FIELDS.find((f) => f.key === key);
+        if (!field || !isUploadId(uploadId) || pathname !== uploadPathFor(uploadId, field)) {
+          throw new Error('Unexpected upload path');
+        }
+        const limits = {
+          allowedContentTypes: contentTypesFor(field),
+          maximumSizeInBytes: field.maxMb * 1024 * 1024,
+          validUntil: Date.now() + 10 * 60 * 1000
+        };
+        const token = await issueSignedToken({ storeId, pathname, operations: ['put'], ...limits });
+        return { token, urlOptions: { ...limits, addRandomSuffix: true } };
+      }
+    });
+    return NextResponse.json(result);
+  } catch (error) {
+    console.error('Upload was refused:', error instanceof Error ? error.message : 'unknown error');
+    return reject('This document cannot be uploaded.');
   }
 }

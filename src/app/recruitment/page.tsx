@@ -4,6 +4,7 @@ import { PageHeading } from '@/components/PageHeading';
 import { RecruitmentForm } from '@/components/RecruitmentForm';
 import { ADVERTISEMENT_PDF, APPLICATION_FORM_PDF, formatClosingDate } from '@/lib/recruitment';
 import { getIntake } from '@/lib/recruitmentServer';
+import { usesLocalFiles } from '@/lib/storage';
 
 export const dynamic = 'force-dynamic';
 
@@ -130,7 +131,7 @@ export default async function RecruitmentPage() {
 
         <section className="section section-raised" id="apply">
           <div className="section-heading"><h2>Online application</h2></div>
-          {state === 'open' && <RecruitmentForm />}
+          {state === 'open' && <RecruitmentForm directUpload={usesLocalFiles()} />}
           {state === 'closed' && <div className="empty-state">Applications for these positions are closed.</div>}
           {state === 'unavailable' && (
             <div className="empty-state">Online applications are not available right now. Please check back soon.</div>
