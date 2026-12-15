@@ -269,8 +269,8 @@ export default function AdminPage() {
               {(['research', 'people', 'publications', 'patents', 'gallery', 'projects', 'news', 'recruitment', 'contact'] as (keyof PageVisibilityMap)[]).map((key) => (
                 <div key={key} className="page-toggle-row">
                   <div className="page-toggle-info">
-                    <strong>{key} Page</strong>
-                    <span>Status: {activePages[key] ? 'Active (Visible on public site)' : 'Inactive (Hidden & Guarded)'}</span>
+                    <strong>{key === 'news' ? 'News section on the home page' : `${key} Page`}</strong>
+                    <span>Status: {activePages[key] ? 'Active (Visible on public site)' : key === 'news' ? 'Inactive (Hidden)' : 'Inactive (Hidden & Guarded)'}</span>
                   </div>
                   <label className="switch">
                     <input
@@ -567,10 +567,18 @@ export default function AdminPage() {
                   className="button"
                   onClick={() => setEditingItem({ collection: adminSection, data: {} })}
                 >
-                  + Add {adminSection === 'people' ? 'Person' : adminSection === 'patents' ? 'Patent' : adminSection === 'gallery' ? 'Photo' : adminSection.slice(0, -1)}
+                  + Add {adminSection === 'people' ? 'Person' : adminSection === 'news' ? 'News Item' : adminSection === 'patents' ? 'Patent' : adminSection === 'gallery' ? 'Photo' : adminSection.slice(0, -1)}
                 </button>
               </div>
             </div>
+
+            {adminSection === 'news' && (
+              <p style={{ margin: '0 0 20px', maxWidth: '720px', color: 'var(--muted)' }}>
+                These items appear in the scrolling news section on the home page, with the latest one highlighted. Lab relevant papers
+                and patents from this year and last year are added there automatically, so you do not need to enter them here.
+                {!activePages.news && <strong style={{ display: 'block', marginTop: '8px', color: 'var(--warning)' }}>The news section is switched off. Turn it on under Page Activation.</strong>}
+              </p>
+            )}
 
             {(() => {
               const rawItems = ((data[adminSection as keyof typeof data] as any[]) || (adminSection === 'patents' ? (seedData.patents || []) : adminSection === 'gallery' ? (seedData.gallery || []) : [])) || [];

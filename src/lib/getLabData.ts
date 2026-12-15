@@ -131,7 +131,8 @@ export async function getLabData(): Promise<LabData> {
         featured: pub.featured || false,
         isLabRelevant: pub.isLabRelevant ?? false,
         externalId: pub.externalId || '',
-        personId: pub.personId || ''
+        personId: pub.personId || '',
+        addedAt: pub.createdAt ? new Date(pub.createdAt).toISOString().slice(0, 10) : ''
       })),
       projects: (projectsDb as any[]).map((proj: any) => ({
         id: proj.id,

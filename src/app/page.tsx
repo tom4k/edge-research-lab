@@ -4,7 +4,7 @@ import React, { useMemo } from 'react';
 import Link from 'next/link';
 import { useData } from '@/context/DataContext';
 import { ThemeIcon, iconFor } from '@/components/Brand';
-import { NewsFeature, NewsRows, sortNews } from '@/components/NewsCard';
+import { NewsSection } from '@/components/NewsFeed';
 import { OrbitHero } from '@/components/OrbitHero';
 import { PersonCard } from '@/components/PersonCard';
 import { ProjectCard } from '@/components/ProjectCard';
@@ -16,7 +16,6 @@ export default function HomePage() {
   const s = data.settings;
   const active = s.activePages;
 
-  const latestNews = active?.news ? sortNews(data.news || []).slice(0, 4) : [];
   const recentPapers = useMemo(
     () =>
       getUniqueLabPublications(data.publications || [])
@@ -44,18 +43,7 @@ export default function HomePage() {
         <OrbitHero areas={data.research} linked={!!active?.research} />
       </section>
 
-      {latestNews.length > 0 && (
-        <section className="section section-raised">
-          <div className="section-heading">
-            <h2>News and announcements</h2>
-            <Link className="link" href="/news">All news</Link>
-          </div>
-          <div className="news-split">
-            <NewsFeature item={latestNews[0]} />
-            {latestNews.length > 1 && <NewsRows items={latestNews.slice(1)} />}
-          </div>
-        </section>
-      )}
+      {active?.news && <NewsSection data={data} />}
 
       {data.research.length > 0 && (
         <section className="section">
@@ -74,7 +62,8 @@ export default function HomePage() {
         </section>
       )}
 
-      {active?.publications && recentPapers.length > 0 && (
+      {/* The news section already lists recent papers. */}
+      {!active?.news && active?.publications && recentPapers.length > 0 && (
         <section className="section section-raised">
           <div className="section-heading">
             <h2>Recent papers</h2>
