@@ -130,6 +130,9 @@ export default function AdminPage() {
             <button className="button" type="submit">
               Sign In
             </button>
+            <Link className="link" href="/admin/reset-password">
+              Forgot password?
+            </Link>
           </form>
         </div>
       </div>
