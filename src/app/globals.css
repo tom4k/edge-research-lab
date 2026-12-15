@@ -22,7 +22,7 @@
   --shadow: none;
   --radius: 16px;
   --radius-sm: 10px;
-  --header-height: 76px;
+  --header-height: 100px;
   --gutter: max(clamp(20px, 5vw, 72px), calc((100vw - 1280px) / 2));
   --display: var(--font-display), Archivo, system-ui, sans-serif;
   --mono: var(--font-mono), ui-monospace, monospace;
@@ -67,11 +67,22 @@ main:focus { outline: none; }
 .skip-link { position: fixed; left: 16px; top: -100px; z-index: 200; background: var(--surface); padding: 10px 14px; border-radius: 8px; }
 .skip-link:focus { top: 12px; }
 
+/* Open posts, above the home page hero. Still unless motion is allowed: see the Motion section. */
+.recruitment-bar { display: block; overflow: hidden; background: var(--navy); color: #fff; font-size: 16px; line-height: 24px; padding: 10px 0; }
+.recruitment-bar-copy { display: flex; flex-wrap: wrap; gap: 2px 28px; padding: 0 var(--gutter); }
+.recruitment-bar-copy + .recruitment-bar-copy { display: none; }
+.recruitment-bar strong { font-weight: 600; text-decoration: underline; text-underline-offset: 4px; }
+.recruitment-bar:focus-visible { outline-offset: -4px; outline-color: #fff; }
+/* Room for the bar, so that the globe still fits in the first screen. */
+main:has(.recruitment-bar) { --header-height: 144px; }
+
 /* Header */
-.site-header { position: relative; z-index: 100; min-height: var(--header-height); display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 20px var(--gutter) 8px; }
-.brand { position: relative; display: block; flex: none; }
+.site-header { position: relative; z-index: 100; min-height: var(--header-height); display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 12px var(--gutter) 8px; }
+.brand { display: flex; align-items: center; gap: 12px; flex: none; }
+.brand-word { position: relative; display: block; }
 .wordmark-beat { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; stroke: #fff; stroke-width: 6.5; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 14 200; stroke-dashoffset: 15; }
-.brand img { display: block; width: 168px; height: auto; }
+.brand-word img { width: 168px; height: auto; }
+.brand .brand-orbit { width: 94px; height: auto; }
 .primary-nav { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0 24px; }
 .primary-nav a { font-size: 16px; line-height: 44px; white-space: nowrap; }
 .primary-nav a:hover { color: var(--primary); }
@@ -153,6 +164,8 @@ main { min-height: 70vh; overflow: clip; }
 .orbit-label { position: absolute; width: 15cqw; }
 .orbit-label strong { display: block; font-size: 18px; line-height: 1.25; font-weight: 600; }
 .orbit-label span { display: block; margin-top: 2px; font-size: 14px; line-height: 1.4; color: var(--muted); }
+/* On a short screen the orbit is small, and second lines would run into the ring. */
+@container (max-width: 700px) { .orbit-label span { display: none; } }
 a.orbit-label:hover strong { text-decoration: underline; text-underline-offset: 4px; }
 .motion-toggle { position: absolute; right: 0; bottom: 0; display: none; align-items: center; gap: 8px; min-height: 44px; padding: 0 12px; border: 0; border-radius: 10px; background: transparent; color: var(--muted); font-size: 14px; }
 .motion-toggle:hover { color: var(--text); background: var(--surface-soft); }
@@ -298,7 +311,8 @@ a.orbit-label:hover strong { text-decoration: underline; text-underline-offset: 
 .footer-links a:hover, .footer-base a:hover { text-decoration: underline; }
 .footer-base { display: flex; flex-wrap: wrap; gap: 16px 32px; align-items: center; justify-content: space-between; font-size: 15px; color: #dbe6f8; }
 .footer-base p { margin: 0; max-width: 560px; }
-.iiitk-footer-logo { display: block; height: 52px; width: auto; max-width: 240px; object-fit: contain; }
+/* As tall as the lab logo above it, which is 120px high at full width. */
+.iiitk-footer-logo { display: block; height: 120px; width: auto; }
 
 .pulse-line { display: flex; align-items: flex-end; gap: 0; height: 40px; margin: -12px 0 -20px; }
 .pulse-line::before, .pulse-line::after { content: ""; height: 2px; background: #3d629f; margin-bottom: 13px; }
@@ -495,6 +509,13 @@ input:checked + .slider:before { transform: translateX(22px); }
 }
 @media (max-width: 600px) {
   .orbit-label { display: none; }
+  .site-header { min-height: 76px; padding-bottom: 6px; }
+  .recruitment-bar { font-size: 15px; padding: 6px 0; }
+  .hero { padding-top: 16px; gap: 8px; }
+  .hero-text { gap: 18px; }
+  .brand { gap: 8px; }
+  .brand-word img { width: 116px; }
+  .brand .brand-orbit { width: 64px; }
   .orbit { width: 136%; justify-self: center; margin: -4% 0 -8%; }
   .orbit .motion-toggle { right: 13%; bottom: 0; }
   .section-heading .motion-toggle { margin-left: -12px; }
@@ -542,6 +563,11 @@ input:checked + .slider:before { transform: translateX(22px); }
   .people-stage:hover .people-ring, .people-stage:hover .people-ring-item,
   [data-motion="off"] :is(.runner, .orbit-node, .orbit-dot, .people-ring, .people-ring-item, .beat) { animation-play-state: paused; }
 
+  .recruitment-bar-track { display: flex; width: max-content; animation: slide-past 60s linear infinite; }
+  .recruitment-bar-copy, .recruitment-bar-copy + .recruitment-bar-copy { display: flex; flex-wrap: nowrap; flex: none; gap: 56px; padding: 0 56px 0 0; white-space: nowrap; }
+  .recruitment-bar:hover .recruitment-bar-track, .recruitment-bar:focus-visible .recruitment-bar-track,
+  [data-motion="off"] .recruitment-bar-track { animation-play-state: paused; }
+
   .hero-text > * { animation: rise .7s cubic-bezier(.2, .7, .2, 1) both; }
   .hero-text > :nth-child(2) { animation-delay: .12s; }
   .hero-text > :nth-child(3) { animation-delay: .24s; }
@@ -572,6 +598,7 @@ input:checked + .slider:before { transform: translateX(22px); }
     main .news-scroll .rows > li { animation: none; }
   }
 }
+@keyframes slide-past { to { transform: translateX(-25%); } }
 @keyframes orbit-lap { from { transform: rotate(-90deg); } to { transform: rotate(270deg); } }
 @keyframes turn { to { transform: rotate(360deg); } }
 @keyframes rise { from { opacity: 0; transform: translateY(28px); } }
@@ -640,7 +667,8 @@ input:checked + .slider:before { transform: translateX(22px); }
 }
 
 @media (max-width: 359px) {
-  .site-header .brand svg, .site-header .brand img { width: 136px; height: auto; }
+  .brand-word img { width: 124px; }
+  .brand .brand-orbit { display: none; }
 }
 .application-filters { display: grid; gap: 16px; padding: 18px 20px; background: var(--surface-soft); border-bottom: 1px solid var(--line); }
 .application-positions { display: flex; flex-wrap: wrap; gap: 8px; }
