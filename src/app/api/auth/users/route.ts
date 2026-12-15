@@ -1,128 +1,143 @@
 import { NextResponse } from 'next/server';
-import { verifyToken, hashPassword } from '@/lib/auth';
-import { AdminUser, UserRole } from '@/lib/types';
+import { Prisma } from '@prisma/client';
+import { hashPassword } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
+import { requireAdmin } from '@/lib/requireAdmin';
 
-async function authenticateSuperAdmin(request: Request) {
-  const authHeader = request.headers.get('authorization');
-  let token = '';
+export const dynamic = 'force-dynamic';
 
-  if (authHeader && authHeader.startsWith('Bearer ')) {
-    token = authHeader.substring(7);
-  } else {
-    const cookieHeader = request.headers.get('cookie') || '';
-    const match = cookieHeader.match(/edgesys_token=([^;]+)/);
-    if (match) {
-      token = match[1];
+// Password hashes are never selected, so they cannot reach the browser.
+const publicFields = {
+  id: true,
+  username: true,
+  name: true,
+  email: true,
+  role: true,
+  createdAt: true
+} as const;
+
+const MIN_PASSWORD_LENGTH = 10;
+const passwordTooShort = () =>
+  NextResponse.json(
+    { error: `Password must be at least ${MIN_PASSWORD_LENGTH} characters` },
+    { status: 400 }
+  );
+
+function failure(error: unknown, message: string) {
+  if (error instanceof Prisma.PrismaClientKnownRequestError) {
+    if (error.code === 'P2002') {
+      return NextResponse.json({ error: 'That username is already taken' }, { status: 409 });
+    }
+    if (error.code === 'P2025') {
+      return NextResponse.json({ error: 'Account not found' }, { status: 404 });
     }
   }
+  console.error(message, error);
+  return NextResponse.json({ error: message }, { status: 500 });
+}
 
-  if (!token) return null;
-  const payload = await verifyToken(token);
-  if (!payload || payload.role !== 'superadmin') return null;
-  return payload;
+async function isLastSuperAdmin(id: string): Promise<boolean> {
+  const others = await prisma.adminUser.count({ where: { role: 'superadmin', id: { not: id } } });
+  return others === 0;
+}
+
+export async function GET(request: Request) {
+  const { response } = await requireAdmin(request, 'superadmin');
+  if (response) return response;
+
+  try {
+    const users = await prisma.adminUser.findMany({
+      select: publicFields,
+      orderBy: { createdAt: 'asc' }
+    });
+    return NextResponse.json({ success: true, users });
+  } catch (error) {
+    return failure(error, 'Failed to load users');
+  }
 }
 
 export async function POST(request: Request) {
+  const { response } = await requireAdmin(request, 'superadmin');
+  if (response) return response;
+
   try {
-    const superAdmin = await authenticateSuperAdmin(request);
-    if (!superAdmin) {
-      return NextResponse.json({ error: 'Unauthorized. Super Admin role required.' }, { status: 403 });
+    const { username, name, email, role, password } = await request.json();
+
+    if (!username || !password || !name || !email) {
+      return NextResponse.json(
+        { error: 'Username, name, email and password are required' },
+        { status: 400 }
+      );
     }
+    if (String(password).length < MIN_PASSWORD_LENGTH) return passwordTooShort();
 
-    const body = await request.json();
-    const { username, name, email, role, password } = body;
-
-    if (!username || !password || !name) {
-      return NextResponse.json({ error: 'Missing required fields (username, name, password)' }, { status: 400 });
-    }
-
-    const hashedPassword = await hashPassword(String(password));
-
-    const newUser: AdminUser & { passwordHash: string } = {
-      id: `user-${Date.now()}-${Math.random().toString(36).substr(2, 5)}`,
-      username: String(username).trim().toLowerCase(),
-      name: String(name).trim(),
-      email: String(email || `${username}@example.edu`).trim(),
-      role: (role === 'superadmin' ? 'superadmin' : 'admin') as UserRole,
-      createdAt: new Date().toISOString(),
-      passwordHash: hashedPassword
-    };
-
-    const hasDb = !!(process.env.POSTGRES_PRISMA_URL || process.env.DATABASE_URL);
-    if (hasDb) {
-      try {
-        await prisma.adminUser.create({
-          data: {
-            id: newUser.id,
-            username: newUser.username,
-            name: newUser.name,
-            email: newUser.email,
-            role: newUser.role,
-            passwordHash: newUser.passwordHash
-          }
-        });
-      } catch (dbError) {
-        console.warn('Failed to insert user into Prisma database:', dbError);
-      }
-    }
-
-    return NextResponse.json({
-      success: true,
-      user: {
-        id: newUser.id,
-        username: newUser.username,
-        name: newUser.name,
-        email: newUser.email,
-        role: newUser.role,
-        createdAt: newUser.createdAt
+    const user = await prisma.adminUser.create({
+      data: {
+        username: String(username).trim().toLowerCase(),
+        name: String(name).trim(),
+        email: String(email).trim(),
+        role: role === 'superadmin' ? 'superadmin' : 'admin',
+        passwordHash: await hashPassword(String(password))
       },
-      fullUserRecord: newUser,
-      usingDatabase: hasDb
+      select: publicFields
     });
+
+    return NextResponse.json({ success: true, user });
   } catch (error) {
-    return NextResponse.json({ error: 'Failed to create user' }, { status: 500 });
+    return failure(error, 'Failed to create user');
   }
 }
 
 export async function PUT(request: Request) {
+  const { response } = await requireAdmin(request, 'superadmin');
+  if (response) return response;
+
   try {
-    const superAdmin = await authenticateSuperAdmin(request);
-    if (!superAdmin) {
-      return NextResponse.json({ error: 'Unauthorized. Super Admin role required.' }, { status: 403 });
-    }
+    const { id, name, email, role, password } = await request.json();
 
-    const body = await request.json();
-    const { id, name, email, role, password } = body;
-
-    if (!id) {
+    if (!id || typeof id !== 'string') {
       return NextResponse.json({ error: 'User ID required' }, { status: 400 });
     }
-
-    const updateData: any = {};
-    if (name) updateData.name = String(name).trim();
-    if (email) updateData.email = String(email).trim();
-    if (role) updateData.role = (role === 'superadmin' ? 'superadmin' : 'admin') as UserRole;
-    if (password) updateData.passwordHash = await hashPassword(String(password));
-
-    const hasDb = !!(process.env.POSTGRES_PRISMA_URL || process.env.DATABASE_URL);
-    if (hasDb) {
-      try {
-        await prisma.adminUser.update({
-          where: { id },
-          data: updateData
-        });
-      } catch (dbError) {
-        console.warn('Failed to update user in Prisma database:', dbError);
-      }
+    if (password && String(password).length < MIN_PASSWORD_LENGTH) return passwordTooShort();
+    if (role && role !== 'superadmin' && (await isLastSuperAdmin(id))) {
+      return NextResponse.json({ error: 'Cannot demote the only Super Admin account' }, { status: 400 });
     }
 
-    return NextResponse.json({
-      success: true,
-      message: 'User updated successfully',
-      updatedFields: updateData
+    const user = await prisma.adminUser.update({
+      where: { id },
+      data: {
+        ...(name ? { name: String(name).trim() } : {}),
+        ...(email ? { email: String(email).trim() } : {}),
+        ...(role ? { role: role === 'superadmin' ? 'superadmin' : 'admin' } : {}),
+        ...(password ? { passwordHash: await hashPassword(String(password)) } : {})
+      },
+      select: publicFields
     });
+
+    return NextResponse.json({ success: true, user });
   } catch (error) {
-    return NextResponse.json({ error: 'Failed to update user' }, { status: 500 });
+    return failure(error, 'Failed to update user');
+  }
+}
+
+export async function DELETE(request: Request) {
+  const { user: currentUser, response } = await requireAdmin(request, 'superadmin');
+  if (response) return response;
+
+  try {
+    const { id } = await request.json();
+
+    if (!id || typeof id !== 'string') {
+      return NextResponse.json({ error: 'User ID required' }, { status: 400 });
+    }
+    // Super admins can never remove themselves, so one always remains.
+    if (id === currentUser.id) {
+      return NextResponse.json({ error: 'Cannot remove your own account' }, { status: 400 });
+    }
+
+    await prisma.adminUser.delete({ where: { id } });
+    return NextResponse.json({ success: true });
+  } catch (error) {
+    return failure(error, 'Failed to remove user');
   }
 }

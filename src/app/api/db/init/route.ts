@@ -1,7 +1,13 @@
 import { NextResponse } from 'next/server';
 import { initDbTables } from '@/lib/db';
+import { requireAdmin } from '@/lib/requireAdmin';
 
-export async function GET() {
+export const dynamic = 'force-dynamic';
+
+export async function GET(request: Request) {
+  const { response: denied } = await requireAdmin(request, 'superadmin');
+  if (denied) return denied;
+
   try {
     const success = await initDbTables();
     if (success) {

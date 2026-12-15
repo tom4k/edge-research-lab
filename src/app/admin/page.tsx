@@ -140,11 +140,6 @@ export default function AdminPage() {
             <button className="button" type="submit">
               Sign In
             </button>
-            <div className="credentials-note">
-              <strong>Super Admin:</strong> superadmin / super123!
-              <br />
-              <strong>Admin:</strong> admin / admin123
-            </div>
           </form>
         </div>
       </div>

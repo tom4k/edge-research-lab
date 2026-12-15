@@ -2,10 +2,24 @@ import { NextResponse } from 'next/server';
 import { put } from '@vercel/blob';
 import fs from 'fs';
 import path from 'path';
+import { requireAdmin } from '@/lib/requireAdmin';
+
+// SVG is left out on purpose: it can carry scripts.
+const ALLOWED_TYPES: Record<string, string> = {
+  'image/jpeg': '.jpg',
+  'image/png': '.png',
+  'image/webp': '.webp',
+  'image/gif': '.gif',
+  'image/avif': '.avif'
+};
+const MAX_BYTES = 4 * 1024 * 1024; // Vercel rejects request bodies above 4.5 MB
 
 export const dynamic = 'force-dynamic';
 
 export async function POST(request: Request) {
+  const { response: denied } = await requireAdmin(request);
+  if (denied) return denied;
+
   try {
     const formData = await request.formData();
     const file = formData.get('file') as File | null;
@@ -14,8 +28,20 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'No file provided' }, { status: 400 });
     }
 
-    const cleanName = (file.name || 'avatar.png').replace(/\s+/g, '-').replace(/[^a-zA-Z0-9.-]/g, '');
-    const filename = `${Date.now()}-${cleanName}`;
+    const extension = ALLOWED_TYPES[file.type];
+    if (!extension) {
+      return NextResponse.json({ error: 'Use a JPG, PNG, WebP, GIF or AVIF image' }, { status: 400 });
+    }
+    if (file.size > MAX_BYTES) {
+      return NextResponse.json({ error: 'Image must be 4 MB or smaller' }, { status: 400 });
+    }
+
+    const baseName =
+      (file.name || 'image')
+        .replace(/\.[^.]*$/, '')
+        .replace(/\s+/g, '-')
+        .replace(/[^a-zA-Z0-9-]/g, '') || 'image';
+    const filename = `${Date.now()}-${baseName}${extension}`;
 
     // 1. Primary: Upload to Vercel Storage (Vercel Blob)
     try {

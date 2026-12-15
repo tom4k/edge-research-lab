@@ -147,7 +147,7 @@ export function PersonImageUploadField({ initialUrl = '', name = 'Researcher' }:
               📁 {imageUrl ? 'Change Photo' : 'Upload Photo'}
               <input
                 type="file"
-                accept="image/*"
+                accept="image/jpeg,image/png,image/webp,image/gif,image/avif"
                 onChange={handleFileSelect}
                 disabled={isUploading}
                 style={{ display: 'none' }}

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import { LabData, PageVisibilityMap, LabSettings, Publication } from '@/lib/types';
 import { seedData } from '@/lib/seedData';
 import { useToast } from './ToastContext';
@@ -104,15 +104,27 @@ export const DataProvider: React.FC<{ children: React.ReactNode; initialData?: L
     }
   }, [data?.settings?.themeMode, data?.settings?.themePreset]);
 
-  const syncToDatabase = useCallback((nextData: LabData) => {
-    fetch('/api/content', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(nextData)
-    }).catch((err) => {
-      console.warn('Background database sync warning:', err);
-    });
-  }, []);
+  // Each save sends the whole document, so saves run one at a time to keep the newest last.
+  const saveQueue = useRef<Promise<void>>(Promise.resolve());
+
+  const syncToDatabase = useCallback(
+    (nextData: LabData, message: string) => {
+      saveQueue.current = saveQueue.current.then(async () => {
+        try {
+          const res = await fetch('/api/content', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(nextData)
+          });
+          const result = await res.json().catch(() => ({}));
+          toast(res.ok ? message : `Not saved: ${result.error || 'server error'}`);
+        } catch {
+          toast('Not saved: could not reach the server');
+        }
+      });
+    },
+    [toast]
+  );
 
   const persist = useCallback(
     (nextData: LabData, message = 'Changes saved') => {
@@ -122,10 +134,9 @@ export const DataProvider: React.FC<{ children: React.ReactNode; initialData?: L
       } catch (err) {
         console.error('Failed to persist to localStorage', err);
       }
-      toast(message);
-      syncToDatabase(nextData);
+      syncToDatabase(nextData, message);
     },
-    [toast, syncToDatabase]
+    [syncToDatabase]
   );
 
   const saveData = useCallback(

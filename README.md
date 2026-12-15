@@ -60,17 +60,22 @@ npx prisma db push
 npx prisma studio
 ```
 
-## Administrator Credentials
+## Administrator Accounts
 
-Open `/admin` or click **Admin** in the header.
+Sign in at `/admin`. Accounts live in the database, and there are no default passwords.
 
-### 1. Super Admin Account (Full Privileges + User Management)
-- **Username:** `superadmin`
-- **Password:** `super123!`
+To create the first Super Admin on an empty database, set these variables for one command:
 
-### 2. Regular Admin Account (Content & Settings Only)
-- **Username:** `admin`
-- **Password:** `admin123`
+```bash
+SEED_ADMIN_USERNAME=... SEED_ADMIN_EMAIL=... SEED_ADMIN_PASSWORD=... npx tsx prisma/seed.ts
+```
+
+Add, edit and remove other admins from **User Management** in the console.
+
+## Required Environment Variables
+
+- `DATABASE_URL`: PostgreSQL connection string.
+- `JWT_SECRET`: private key that signs admin sessions, at least 32 characters. Generate one with `openssl rand -base64 48`. Sign-in is disabled when it is missing.
 
 ## Deploy to Vercel
 
@@ -78,4 +83,4 @@ Open `/admin` or click **Admin** in the header.
 2. In Vercel Project Dashboard → **Storage** tab, create:
    - **Postgres** (Database)
    - **Blob** (File Storage)
-3. Run `npx prisma db push` or visit `/api/db/init` to set up tables.
+3. Run `npx prisma db push` or sign in as Super Admin and visit `/api/db/init` to set up tables.
