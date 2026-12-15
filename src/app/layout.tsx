@@ -26,6 +26,7 @@ export default async function RootLayout({
   return (
     <html
       lang="en"
+      data-scroll-behavior="smooth"
       data-theme={initialData.settings.themeMode || 'dark'}
       data-theme-preset={initialData.settings.themePreset || 'cyber-blue'}
     >
