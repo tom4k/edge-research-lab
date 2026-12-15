@@ -4,7 +4,7 @@ Everything lives in `~/pulse` and runs as `labuser`, without root:
 
 | Path | Contents |
 | --- | --- |
-| `env/` | Node.js, PostgreSQL 17, git and supervisor (conda-forge) |
+| `env/` | Node.js, PostgreSQL 17, git, supervisor, rclone and restic (conda-forge) |
 | `app/` | this repository |
 | `data/postgres/`, `data/files/` | database, uploaded files |
 | `backups/` | nightly backup at 02:00, last 14 kept |
@@ -21,6 +21,16 @@ Everything lives in `~/pulse` and runs as `labuser`, without root:
 - On container start: run `sshd`, then `su - labuser -c '~/pulse/app/deploy/start.sh'`, with a restart policy such as `unless-stopped`.
 - HTTPS traffic for the domain forwarded to port 3000, with `Host` and `X-Forwarded-Proto` headers kept and request bodies of at least 6 MB allowed.
 - Copies of `~/pulse/backups` kept on another machine.
+
+## Copies on Google Drive
+
+Every night, after the local backup, `deploy/offsite.sh` uploads an encrypted copy of the database and the uploaded files to the folder **PULSE website backups** in the lab mailbox's Drive. It keeps 30 daily and 6 monthly copies. If a backup fails, the lab mailbox gets an email.
+
+- Set up once: `deploy/offsite-setup.sh`, through `ssh -t -L 127.0.0.1:53682:127.0.0.1:53682`
+- Test a restore: `deploy/offsite.sh verify`
+- If the server is lost: on any machine with `restic`, download the folder from Drive and run `restic -r "<folder>" restore latest --target restored`. It asks for the backup password, which is kept off the server.
+
+Do not change or delete anything inside that Drive folder by hand.
 
 ## Restore a backup
 
