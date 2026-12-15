@@ -2,7 +2,7 @@
 
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import { LabData, PageVisibilityMap, LabSettings, Publication } from '@/lib/types';
-import { DEFAULT_THEME, withThemeMark } from '@/lib/theme';
+import { DEFAULT_THEME, clearVisitorTheme, visitorTheme, withThemeMark } from '@/lib/theme';
 import { seedData } from '@/lib/seedData';
 import { useToast } from './ToastContext';
 
@@ -95,10 +95,10 @@ export const DataProvider: React.FC<{ children: React.ReactNode; initialData?: L
       .catch(() => {});
   }, []);
 
-  // Synchronize document theme attributes with settings (light by default)
+  // Show the visitor's own theme if they picked one, or the site's (light by default)
   useEffect(() => {
     if (typeof document !== 'undefined' && data?.settings) {
-      const mode = data.settings.themeMode || DEFAULT_THEME;
+      const mode = visitorTheme() || data.settings.themeMode || DEFAULT_THEME;
       document.documentElement.dataset.theme = mode;
     }
   }, [data?.settings?.themeMode]);
@@ -147,6 +147,11 @@ export const DataProvider: React.FC<{ children: React.ReactNode; initialData?: L
 
   const updateSettings = useCallback(
     (newSettings: Partial<LabSettings>) => {
+      // Setting the site's theme replaces this admin's own choice, so they see what visitors get.
+      if (newSettings.themeMode) {
+        clearVisitorTheme();
+        document.documentElement.dataset.theme = newSettings.themeMode;
+      }
       const updated = {
         ...data,
         settings: {

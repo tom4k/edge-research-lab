@@ -7,7 +7,7 @@ import { DataProvider } from '@/context/DataContext';
 import { SiteHeader } from '@/components/SiteHeader';
 import { SiteFooter } from '@/components/SiteFooter';
 import { getLabData } from '@/lib/getLabData';
-import { DEFAULT_THEME } from '@/lib/theme';
+import { DEFAULT_THEME, visitorThemeScript } from '@/lib/theme';
 
 export const revalidate = 0;
 
@@ -45,7 +45,12 @@ export default async function RootLayout({
       className={`${display.variable} ${body.variable} ${mono.variable}`}
       data-scroll-behavior="smooth"
       data-theme={initialData.settings.themeMode || DEFAULT_THEME}
+      // The script below may change data-theme before React starts.
+      suppressHydrationWarning
     >
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: visitorThemeScript }} />
+      </head>
       <body>
         <a className="skip-link" href="#main-content">
           Skip to content

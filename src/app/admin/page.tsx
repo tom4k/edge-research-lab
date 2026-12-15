@@ -401,7 +401,7 @@ export default function AdminPage() {
               <div>
                 <h3 style={{ margin: '0 0 8px 0', fontSize: '1.2rem' }}>Appearance Mode</h3>
                 <p style={{ margin: '0 0 20px 0', color: 'var(--muted)', fontSize: '0.95rem' }}>
-                  Choose whether every visitor sees the website in dark or light mode. Both use the PULSE brand colours.
+                  Choose the theme visitors see first. They can switch it for themselves with the button in the site header.
                 </p>
 
                 <div className="grid grid-2" style={{ maxWidth: '680px' }}>

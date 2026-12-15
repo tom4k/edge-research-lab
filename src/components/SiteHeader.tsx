@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useData } from '@/context/DataContext';
 import { Wordmark } from '@/components/Brand';
+import { ThemeToggle } from '@/components/ThemeToggle';
 import { getNavItems } from '@/lib/navigation';
 
 export const SiteHeader: React.FC = () => {
@@ -49,6 +50,8 @@ export const SiteHeader: React.FC = () => {
           </Link>
         ))}
       </nav>
+
+      <ThemeToggle />
     </header>
   );
 };
