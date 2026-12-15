@@ -1,8 +1,10 @@
 import { randomBytes } from 'node:crypto';
 import { NextResponse } from 'next/server';
+import { revalidatePath } from 'next/cache';
 import { Prisma } from '@prisma/client';
 import { MIN_PASSWORD_LENGTH, findAccounts, hashPassword } from '@/lib/auth';
 import { NEW_PROFILE, toRole } from '@/lib/roles';
+import { writeContent } from '@/lib/contentStore';
 import { prisma } from '@/lib/prisma';
 import { sendWelcomeEmail } from '@/lib/welcomeEmail';
 import { requireAdmin } from '@/lib/requireAdmin';
@@ -56,6 +58,14 @@ const profileFields = (role: unknown, personId: string) =>
     ? { personId, canCreateProfile: false }
     : { personId: null, canCreateProfile: role === 'member' };
 
+/** Someone with a login is on the People page. */
+async function showPerson(id: string) {
+  const person = await prisma.person.findUnique({ where: { id }, select: { hidden: true } });
+  if (!person?.hidden) return;
+  await writeContent((tx) => tx.person.update({ where: { id }, data: { hidden: false } }));
+  revalidatePath('/', 'layout');
+}
+
 async function isLastSuperAdmin(id: string): Promise<boolean> {
   const others = await prisma.adminUser.count({ where: { role: 'superadmin', id: { not: id } } });
   return others === 0;
@@ -90,6 +100,7 @@ async function createMember(name: string, email: string) {
 
   // Someone already on the People page gets their own entry. Anyone else creates one at first sign-in.
   const people = await prisma.person.findMany({ where: { account: null }, select: { id: true, email: true } });
+  // This includes people who were hidden when an earlier login was removed. They are shown again.
   const matches = people.filter((p) => p.email.trim().toLowerCase() === email.toLowerCase());
 
   const base = email.split('@')[0].toLowerCase().replace(/[^a-z0-9._-]/g, '') || 'member';
@@ -109,6 +120,7 @@ async function createMember(name: string, email: string) {
     },
     select: { ...publicFields, passwordHash: true }
   });
+  if (user.personId) await showPerson(user.personId);
   const welcomeEmailSent = await sendWelcomeEmail({ ...user, passwordHash });
   return NextResponse.json({ success: true, user, welcomeEmailSent });
 }
@@ -185,12 +197,14 @@ export async function PUT(request: Request) {
       select: publicFields
     });
 
+    if (user.personId) await showPerson(user.personId);
     return NextResponse.json({ success: true, user });
   } catch (error) {
     return failure(error, 'Failed to update user');
   }
 }
 
+/** Removes a login. A Lab Member's profile stays in the CMS, but is hidden from the website. */
 export async function DELETE(request: Request) {
   const { user: currentUser, response } = await requireAdmin(request, 'superadmin');
   if (response) return response;
@@ -206,7 +220,11 @@ export async function DELETE(request: Request) {
       return NextResponse.json({ error: 'Cannot remove your own account' }, { status: 400 });
     }
 
-    await prisma.adminUser.delete({ where: { id } });
+    await writeContent(async (tx) => {
+      const { personId } = await tx.adminUser.delete({ where: { id } });
+      if (personId) await tx.person.update({ where: { id: personId }, data: { hidden: true } });
+    });
+    revalidatePath('/', 'layout');
     return NextResponse.json({ success: true });
   } catch (error) {
     return failure(error, 'Failed to remove user');

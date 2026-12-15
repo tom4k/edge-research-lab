@@ -8,6 +8,7 @@ import { useToast } from '@/context/ToastContext';
 import { THEME_ICONS, iconFor } from '@/components/Brand';
 import { PageVisibilityMap, UserRole } from '@/lib/types';
 import { ROLE_LABELS } from '@/lib/roles';
+import { visiblePeople } from '@/lib/people';
 import { DEFAULT_THEME } from '@/lib/theme';
 import { seedData } from '@/lib/seedData';
 import { BusyButton, PulseLoader, Spinner } from '@/components/Loading';
@@ -20,7 +21,7 @@ import { getUniqueLabPublications, formatLinkedInUrl } from '@/lib/publicationUt
 
 export default function AdminPage() {
   const { user, isAuthenticated, isCheckingSession, isSuperAdmin, login, logout, usersList, isLoadingUsers, addAdminUser, updateAdminUser, removeAdminUser } = useAuth();
-  const { data, isSaving, updateSettings, togglePageActive, addItem, updateItem, deleteItem, moveItem, reorderItems, setPersonPublications, importJSON, exportJSON, resetDemoData } = useData();
+  const { data, isSaving, updateSettings, togglePageActive, addItem, updateItem, deleteItem, moveItem, reorderItems, setPersonPublications, importJSON, exportJSON, resetDemoData, reloadContent } = useData();
   const { toast } = useToast();
 
   const [usernameInput, setUsernameInput] = useState('');
@@ -109,6 +110,7 @@ export default function AdminPage() {
       })
     );
     if (success) {
+      await reloadContent();
       setAddingAccount(null);
       setNewUsername('');
       setNewName('');
@@ -267,7 +269,7 @@ export default function AdminPage() {
             </div>
             <div className="stats-grid">
               <div className="stat-card">
-                <strong>{data.people.length}</strong>
+                <strong>{visiblePeople(data.people).length}</strong>
                 <span>People</span>
               </div>
               <div className="stat-card">
@@ -419,8 +421,14 @@ export default function AdminPage() {
                                       busyLabel="Removing…"
                                       disabled={!!accountBusy}
                                       onClick={() => {
-                                        if (confirm(`Remove the account of ${u.name}?`)) {
-                                          withAccountBusy(u.id, () => removeAdminUser(u.id));
+                                        const person = data.people.find((p) => p.id === u.personId);
+                                        const question = person
+                                          ? `Remove the login of ${u.name}? They can no longer sign in, and ${person.name} is hidden from the People page. Their papers, projects, patents and photos stay on the website.`
+                                          : `Remove the login of ${u.name}? They can no longer sign in.`;
+                                        if (confirm(question)) {
+                                          withAccountBusy(u.id, async () => {
+                                            if (await removeAdminUser(u.id)) await reloadContent();
+                                          });
                                         }
                                       }}
                                     >
@@ -896,6 +904,7 @@ export default function AdminPage() {
                                         <strong style={{ fontSize: '0.95rem', display: 'block' }}>{item.name}</strong>
                                         <div style={{ display: 'flex', gap: '0.35rem', marginTop: '0.2rem' }}>
                                           <span className="tag" style={{ fontSize: '0.72rem' }}>{item.group}</span>
+                                          {item.hidden && <span className="tag" style={{ fontSize: '0.72rem', marginLeft: '4px', color: 'var(--danger)' }}>Hidden</span>}
                                           <small style={{ color: 'var(--muted)' }}>· {item.role}</small>
                                         </div>
                                       </div>
@@ -1159,6 +1168,9 @@ export default function AdminPage() {
                               {/* COMMON ACTIONS COLUMN */}
                               <td>
                                 <div className="row-actions">
+                                  {adminSection === 'people' && item.hidden && (
+                                    <button onClick={() => updateItem('people', item.id, { hidden: false })}>👁️ Show</button>
+                                  )}
                                   <button
                                     onClick={() => setEditingItem({ collection: adminSection, id: item.id, data: item })}
                                   >
@@ -1294,6 +1306,7 @@ export default function AdminPage() {
                 );
 
                 if (success) {
+                  await reloadContent();
                   setEditingUser(null);
                 }
               }}
@@ -1503,7 +1516,7 @@ export default function AdminPage() {
 
               {editingItem.collection === 'gallery' && <GalleryFields item={editingItem.data} onUploadingChange={setIsPhotoUploading} />}
 
-              {editingItem.collection === 'projects' && <ProjectFields item={editingItem.data} people={data.people} />}
+              {editingItem.collection === 'projects' && <ProjectFields item={editingItem.data} people={visiblePeople(data.people)} />}
 
               {editingItem.collection === 'news' && (
                 <>

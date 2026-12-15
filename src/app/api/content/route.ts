@@ -24,8 +24,10 @@ function toPublicationRow(pub: Publication) {
   };
 }
 
-export async function GET() {
-  const data = await getLabData();
+export async function GET(request: Request) {
+  // Only admins get the people who are hidden from the website.
+  const isAdmin = !!request.headers.get('cookie') && !!(await requireAdmin(request)).user;
+  const data = await getLabData({ includeHidden: isAdmin });
   return NextResponse.json({ success: true, data, source: 'server' });
 }
 
@@ -107,7 +109,8 @@ export async function POST(request: Request) {
 
         const incomingPersonIds = people.map((p) => p.id);
         await tx.person.deleteMany({
-          where: { id: { notIn: incomingPersonIds } }
+          // A page that never received the hidden people must not delete them.
+          where: { id: { notIn: incomingPersonIds }, ...(body.includesHidden ? {} : { hidden: false }) }
         });
         for (const p of people) {
           await tx.person.upsert({
@@ -123,7 +126,8 @@ export async function POST(request: Request) {
               scholarUrl: p.scholarUrl || '',
               orcid: p.orcid || '',
               dblpId: p.dblpId || '',
-              linkedin: p.linkedin || ''
+              linkedin: p.linkedin || '',
+              hidden: p.hidden ?? false
             },
             create: {
               id: p.id,
@@ -137,7 +141,8 @@ export async function POST(request: Request) {
               scholarUrl: p.scholarUrl || '',
               orcid: p.orcid || '',
               dblpId: p.dblpId || '',
-              linkedin: p.linkedin || ''
+              linkedin: p.linkedin || '',
+              hidden: p.hidden ?? false
             }
           });
         }

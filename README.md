@@ -76,9 +76,11 @@ A Super Admin adds a member under **User Management** with a name and an email a
 
 Adding a member emails them a welcome message with a link to choose their password. The link works once, within 7 days. Until then the login has a random password that nobody knows. If the email cannot be sent, the login still exists and the console says so. The member can then use **Forgot password?**, or a Super Admin can set a password under **Edit**.
 
+Removing a member's login under **User Management** also hides their People entry from the website. The entry and their work stay in the CMS. **Show** under **People** brings it back without a login, and adding a member with the same email brings back both.
+
 Members can edit and delete the projects, patents and photos they added, and choose which of their own papers are lab relevant. They pick their designation and group when they create the profile. After that only an admin can change those. Their API routes are `/api/member/*`, `/api/upload` and `/api/publications/fetch`. Every other CMS route uses `requireAdmin`, which refuses them.
 
-Run `prisma/sql/20261215_lab_members.sql`, then `prisma/sql/20261215_member_profiles.sql`, on the database before deploying. Do not go back to code from before this feature while Lab Member logins exist: that code treats them as admins.
+Run `prisma/sql/20261215_lab_members.sql`, then `prisma/sql/20261215_member_profiles.sql` and `prisma/sql/20261215_hidden_people.sql`, on the database before deploying. Do not go back to code from before this feature while Lab Member logins exist: that code treats them as admins.
 
 ## Saving Content
 

@@ -5,7 +5,8 @@ import { LabData } from '@/lib/types';
 import { savedTheme } from '@/lib/theme';
 import { getUniqueLabPublications, formatPublicationMilestone } from '@/lib/publicationUtils';
 
-export async function getLabData(): Promise<LabData> {
+/** Hidden people are left out unless the caller has checked that an admin is asking. */
+export async function getLabData({ includeHidden = false } = {}): Promise<LabData> {
   // Ensure this function is only executed on the server side
   if (typeof window !== 'undefined') {
     return seedData;
@@ -45,7 +46,7 @@ export async function getLabData(): Promise<LabData> {
     const [settingsDb, researchDb, peopleDb, publicationsDb, projectsDb, newsDb] = await Promise.all([
       prisma.labSetting.findUnique({ where: { id: 1 } }),
       prisma.researchArea.findMany(),
-      prisma.person.findMany(),
+      prisma.person.findMany({ where: includeHidden ? {} : { hidden: false } }),
       prisma.publication.findMany(),
       prisma.project.findMany(),
       // Without this fallback, a database that lacks the link column would show demo content site-wide.
@@ -74,7 +75,8 @@ export async function getLabData(): Promise<LabData> {
       scholarUrl: p.scholarUrl || '',
       orcid: p.orcid || '',
       dblpId: p.dblpId || '',
-      linkedin: p.linkedin || ''
+      linkedin: p.linkedin || '',
+      ...(p.hidden ? { hidden: true } : {})
     }));
 
     if (peopleOrder.length > 0) {
@@ -90,6 +92,7 @@ export async function getLabData(): Promise<LabData> {
 
     return {
       version,
+      ...(includeHidden ? { includesHidden: true } : {}),
       settings: {
         labName: settingsDb.labName,
         shortName: settingsDb.shortName,
@@ -111,7 +114,7 @@ export async function getLabData(): Promise<LabData> {
           value: formatPublicationMilestone(getUniqueLabPublications(publicationsDb as any[]).length),
           label: 'Peer-reviewed publications'
         },
-        { value: `${peopleDb.filter((p: any) => p.group !== 'Alumni').length}`, label: 'Active researchers' },
+        { value: `${peopleDb.filter((p: any) => p.group !== 'Alumni' && !p.hidden).length}`, label: 'Active researchers' },
         { value: `${projectsDb.length}`, label: 'Research projects' },
         { value: `${patentsDb.length}`, label: 'Patents' }
       ],

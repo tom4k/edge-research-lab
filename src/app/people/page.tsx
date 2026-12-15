@@ -5,29 +5,30 @@ import Link from 'next/link';
 import { useData } from '@/context/DataContext';
 import { PageGuard } from '@/components/PageGuard';
 import { PersonPublicationsModal } from '@/components/PersonPublicationsModal';
-import { compareGroups } from '@/lib/people';
+import { compareGroups, visiblePeople } from '@/lib/people';
 import { PersonCard } from '@/components/PersonCard';
 import { PeopleOrbit } from '@/components/PeopleOrbit';
 import { Person } from '@/lib/types';
 
 export default function PeoplePage() {
   const { data } = useData();
+  const people = useMemo(() => visiblePeople(data.people), [data.people]);
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedGroup, setSelectedGroup] = useState('All');
   const [modalPerson, setModalPerson] = useState<Person | null>(null);
 
   const groups = useMemo(() => {
-    return ['All', ...Array.from(new Set(data.people.map((p) => p.group))).sort(compareGroups)];
-  }, [data.people]);
+    return ['All', ...Array.from(new Set(people.map((p) => p.group))).sort(compareGroups)];
+  }, [people]);
 
   const filteredPeople = useMemo(() => {
     const q = searchTerm.toLowerCase().trim();
-    return data.people.filter((p) => {
+    return people.filter((p) => {
       const matchesGroup = selectedGroup === 'All' || p.group === selectedGroup;
       const matchesQuery = !q || `${p.name} ${p.role} ${p.interests} ${p.linkedin || ''}`.toLowerCase().includes(q);
       return matchesGroup && matchesQuery;
     });
-  }, [data.people, searchTerm, selectedGroup]);
+  }, [people, searchTerm, selectedGroup]);
 
   const getPersonPublications = (person: Person) => {
     const lastName = (person.name || '').trim().split(/\s+/).pop()?.toLowerCase();
@@ -40,7 +41,7 @@ export default function PeoplePage() {
   };
 
   const recruiting = data.settings.activePages?.recruitment;
-  const current = data.people.filter((p) => p.group !== 'Alumni');
+  const current = people.filter((p) => p.group !== 'Alumni');
 
   return (
     <PageGuard pageKey="people" title="People">
@@ -53,7 +54,7 @@ export default function PeoplePage() {
       </section>
 
       <section className="section">
-        {data.people.length > 5 && (
+        {people.length > 5 && (
           <div className="toolbar">
             <input
               className="input"
@@ -82,7 +83,7 @@ export default function PeoplePage() {
           );
         })}
         {filteredPeople.length === 0 && (
-          <div className="empty-state">{data.people.length ? 'No one matches your search.' : 'No people have been added yet.'}</div>
+          <div className="empty-state">{people.length ? 'No one matches your search.' : 'No people have been added yet.'}</div>
         )}
       </section>
 

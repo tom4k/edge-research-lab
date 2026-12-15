@@ -1,3 +1,5 @@
+import { Person } from './types';
+
 export const GROUP_ORDER = ['Faculty', 'Researchers', 'Project Staff', 'Students', 'Alumni'];
 
 export const DESIGNATIONS = [
@@ -24,3 +26,6 @@ export function compareGroups(a: string, b: string) {
   const order = (group: string) => GROUP_ORDER.indexOf(group) + 1 || GROUP_ORDER.length - 0.5;
   return order(a) - order(b);
 }
+
+/** The people to show on the website. An admin's browser also holds the hidden ones. */
+export const visiblePeople = (people: Person[]) => people.filter((p) => !p.hidden);

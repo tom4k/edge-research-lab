@@ -68,6 +68,8 @@ export interface Person {
   orcid?: string;
   dblpId?: string;
   linkedin?: string;
+  /** Only in the CMS, not on the website. Sent to admins only. */
+  hidden?: boolean;
 }
 
 export interface Publication {
@@ -140,6 +142,8 @@ export interface GalleryItem {
 export interface LabData {
   /** Rises with every saved change. See contentStore.ts. */
   version?: number;
+  /** True when hidden people are in `people`. Without it, a save leaves hidden people alone. */
+  includesHidden?: boolean;
   settings: LabSettings;
   stats: StatItem[];
   research: ResearchArea[];
