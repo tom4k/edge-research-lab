@@ -3,6 +3,7 @@ import { Prisma } from '@prisma/client';
 import { MIN_PASSWORD_LENGTH, hashPassword } from '@/lib/auth';
 import { NEW_PROFILE, toRole } from '@/lib/roles';
 import { prisma } from '@/lib/prisma';
+import { sendWelcomeEmail } from '@/lib/welcomeEmail';
 import { requireAdmin } from '@/lib/requireAdmin';
 
 export const dynamic = 'force-dynamic';
@@ -91,7 +92,7 @@ export async function POST(request: Request) {
     if (!isKnownRole(role)) return NextResponse.json({ error: 'Choose a role' }, { status: 400 });
     if (role === 'member' && (!personId || typeof personId !== 'string')) return profileRequired();
 
-    const user = await prisma.adminUser.create({
+    const { passwordHash, ...user } = await prisma.adminUser.create({
       data: {
         username: String(username).trim().toLowerCase(),
         name: String(name).trim(),
@@ -100,10 +101,11 @@ export async function POST(request: Request) {
         ...profileFields(role, personId),
         passwordHash: await hashPassword(String(password))
       },
-      select: publicFields
+      select: { ...publicFields, passwordHash: true }
     });
 
-    return NextResponse.json({ success: true, user });
+    const welcomeEmailSent = user.role === 'member' ? await sendWelcomeEmail({ ...user, passwordHash }) : undefined;
+    return NextResponse.json({ success: true, user, welcomeEmailSent });
   } catch (error) {
     return failure(error, 'Failed to create user');
   }

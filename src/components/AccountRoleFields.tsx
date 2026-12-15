@@ -38,6 +38,11 @@ export function AccountRoleFields({ account, people, users }: { account?: AdminU
             ))}
           </select>
           <small style={{ color: 'var(--muted)' }}>Already on the People page? Choose their entry, so they are not listed twice.</small>
+          {!account && (
+            <small style={{ display: 'block', color: 'var(--muted)' }}>
+              They get a welcome email with their username, a link to choose their own password, and a request to fill in their profile.
+            </small>
+          )}
         </div>
       )}
     </>

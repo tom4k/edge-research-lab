@@ -124,7 +124,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       try {
         const data = await callApi('/api/auth/users', 'POST', newUser);
         setUsersList((prev) => [...prev, data.user]);
-        toast(`User ${data.user.username} created successfully`);
+        toast(
+          data.welcomeEmailSent === undefined
+            ? `User ${data.user.username} created successfully`
+            : data.welcomeEmailSent
+              ? `User ${data.user.username} created. A welcome email is on its way to ${data.user.email}`
+              : `User ${data.user.username} created, but the welcome email could not be sent. Please give them their login yourself.`
+        );
         return true;
       } catch (err) {
         toast(messageOf(err));
