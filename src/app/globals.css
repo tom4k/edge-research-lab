@@ -642,3 +642,7 @@ input:checked + .slider:before { transform: translateX(22px); }
 @media (max-width: 359px) {
   .site-header .brand svg, .site-header .brand img { width: 136px; height: auto; }
 }
+.application-filters { display: grid; gap: 16px; padding: 18px 20px; background: var(--surface-soft); border-bottom: 1px solid var(--line); }
+.application-positions { display: flex; flex-wrap: wrap; gap: 8px; }
+.application-filter-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+.application-filter-summary { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; }

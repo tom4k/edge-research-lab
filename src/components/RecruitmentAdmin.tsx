@@ -3,25 +3,16 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useToast } from '@/context/ToastContext';
 import { ApplicationDocuments } from '@/components/ApplicationDocuments';
-import { APPLICATION_STATUSES, DOCUMENT_FIELDS, POSTS, RecruitmentSettings } from '@/lib/recruitment';
-
-interface Application {
-  id: string;
-  post: string;
-  name: string;
-  email: string;
-  phone: string;
-  qualification: string;
-  branch: string;
-  marks: string;
-  exam: string;
-  examDetails: string;
-  status: string;
-  createdAt: string;
-  verifiedAt: string | null;
-  verifiedBy: string | null;
-  documents: string[];
-}
+import {
+  Application,
+  ApplicationFilters,
+  FILTER_CHOICES,
+  NO_FILTERS,
+  applicationsToCsv,
+  countByPost,
+  filterApplications
+} from '@/lib/applicationFilters';
+import { APPLICATION_STATUSES, DOCUMENT_FIELDS, RecruitmentSettings } from '@/lib/recruitment';
 
 interface Loaded {
   settings: RecruitmentSettings;
@@ -48,8 +39,7 @@ export function RecruitmentAdmin() {
   const { toast } = useToast();
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [problem, setProblem] = useState('');
-  const [search, setSearch] = useState('');
-  const [post, setPost] = useState('All');
+  const [filters, setFilters] = useState<ApplicationFilters>(NO_FILTERS);
   const [openId, setOpenId] = useState<string | null>(null);
   const [reviewId, setReviewId] = useState<string | null>(null);
 
@@ -92,12 +82,19 @@ export function RecruitmentAdmin() {
 
   const reviewed = loaded?.applications.find((a) => a.id === reviewId);
 
-  const query = search.toLowerCase().trim();
-  const visible = (loaded?.applications ?? []).filter(
-    (a) =>
-      (post === 'All' || a.post === post) &&
-      (!query || `${a.id} ${a.name} ${a.email} ${a.branch} ${a.status}`.toLowerCase().includes(query))
-  );
+  const applications = loaded?.applications ?? [];
+  const visible = filterApplications(applications, filters);
+  const isFiltered = Object.values(filters).some(Boolean);
+  const setFilter = (key: keyof ApplicationFilters, value: string) => setFilters((prev) => ({ ...prev, [key]: value }));
+
+  const downloadCsv = () => {
+    const url = URL.createObjectURL(applicationsToCsv(visible));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `recruitment-applications${filters.post ? `-${filters.post}` : ''}.csv`;
+    link.click();
+    URL.revokeObjectURL(url);
+  };
 
   return (
     <div>
@@ -106,10 +103,10 @@ export function RecruitmentAdmin() {
           <span className="eyebrow">JRF / SRF</span>
           <h1>Recruitment</h1>
         </div>
-        {!!loaded?.applications.length && (
-          <a className="button button-outline" href={`${API}/export`}>
-            Download as CSV
-          </a>
+        {visible.length > 0 && (
+          <button className="button button-outline" onClick={downloadCsv}>
+            Download {isFiltered ? 'these' : 'all'} as CSV
+          </button>
         )}
       </div>
 
@@ -164,33 +161,72 @@ export function RecruitmentAdmin() {
           </form>
 
           <div className="admin-table-wrapper">
-            <div className="admin-filter-bar">
-              <input
-                className="input"
-                type="search"
-                aria-label="Search applications"
-                placeholder="Search by name, email, ID or status..."
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                style={{ maxWidth: '320px' }}
-              />
-              <select
-                className="select"
-                aria-label="Filter by post"
-                value={post}
-                onChange={(e) => setPost(e.target.value)}
-                style={{ width: 'auto' }}
-              >
-                <option>All</option>
-                {POSTS.map((p) => <option key={p}>{p}</option>)}
-              </select>
-              <span>
-                Showing {visible.length} of {loaded.applications.length} applications
-              </span>
+            <div className="application-filters" role="search" aria-label="Filter applications">
+              <div className="application-positions" role="group" aria-label="Position">
+                {[{ post: '', count: applications.length }, ...countByPost(applications)].map(({ post, count }) => (
+                  <button
+                    key={post}
+                    className={`button button-small ${filters.post === post ? '' : 'button-outline'}`}
+                    aria-pressed={filters.post === post}
+                    onClick={() => setFilter('post', post)}
+                  >
+                    {post || 'All positions'} ({count})
+                  </button>
+                ))}
+              </div>
+              <div className="application-filter-fields">
+                <div className="field">
+                  <label htmlFor="filter-search">Search</label>
+                  <input
+                    className="input"
+                    id="filter-search"
+                    type="search"
+                    placeholder="Name, phone or ID"
+                    value={filters.search}
+                    onChange={(e) => setFilter('search', e.target.value)}
+                  />
+                </div>
+                {FILTER_CHOICES.map(({ key, label, options }) => (
+                  <div className="field" key={key}>
+                    <label htmlFor={`filter-${key}`}>{label}</label>
+                    <select
+                      className="select"
+                      id={`filter-${key}`}
+                      value={filters[key]}
+                      onChange={(e) => setFilter(key, e.target.value)}
+                    >
+                      <option value="">All</option>
+                      {options.map((option) => <option key={option}>{option}</option>)}
+                    </select>
+                  </div>
+                ))}
+                {(['from', 'to'] as const).map((key) => (
+                  <div className="field" key={key}>
+                    <label htmlFor={`filter-${key}`}>Submitted {key}</label>
+                    <input
+                      className="input"
+                      id={`filter-${key}`}
+                      type="date"
+                      value={filters[key]}
+                      onChange={(e) => setFilter(key, e.target.value)}
+                    />
+                  </div>
+                ))}
+              </div>
+              <div className="application-filter-summary">
+                <span role="status">
+                  Showing {visible.length} of {applications.length} applications
+                </span>
+                {isFiltered && (
+                  <button className="button button-small button-outline" onClick={() => setFilters(NO_FILTERS)}>
+                    Clear filters
+                  </button>
+                )}
+              </div>
             </div>
 
             {visible.length === 0 ? (
-              <div className="empty-state">No applications to show.</div>
+              <div className="empty-state">{isFiltered ? 'No applications match these filters.' : 'No applications yet.'}</div>
             ) : (
               <table className="admin-table">
                 <thead>
