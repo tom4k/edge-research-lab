@@ -54,7 +54,7 @@ async function fetchScholarPublications(scholarUserId: string, authorName: strin
   if (!res.ok) {
     if (res.status === 403) {
       throw new Error(
-        'Google Scholar blocked automated cloud server requests (HTTP 403). Cloud platforms like Vercel are blocked by Google bot protection. Please use the "Import BibTeX" button to import your Google Scholar publications.'
+        'Google Scholar blocked automated cloud server requests (HTTP 403). Automated requests are often blocked by Google bot protection. Please use the "Import BibTeX" button to import your Google Scholar publications.'
       );
     }
     if (res.status === 404) {
@@ -191,7 +191,7 @@ export async function POST(request: Request) {
           return NextResponse.json(
             {
               error:
-                'Google Scholar blocked automated cloud server requests (HTTP 403). Google has no official public API and blocks cloud hosts like Vercel. To enable automatic syncing, get a free key at serpapi.com and add SERPAPI_KEY to your Vercel Environment Variables.'
+                'Google Scholar blocked automated cloud server requests (HTTP 403). Google has no official public API and blocks many servers. To enable automatic syncing, get a free key at serpapi.com and add SERPAPI_KEY to the .env file on the server.'
             },
             { status: 403 }
           );

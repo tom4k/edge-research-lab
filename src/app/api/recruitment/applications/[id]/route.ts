@@ -1,10 +1,9 @@
 import { NextResponse } from 'next/server';
-import { del, list } from '@vercel/blob';
 import { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { requireAdmin } from '@/lib/requireAdmin';
 import { APPLICATION_STATUSES } from '@/lib/recruitment';
-import { getPrivateStoreId } from '@/lib/recruitmentServer';
+import { deletePrivateFolder, isStorageReady } from '@/lib/storage';
 
 export const dynamic = 'force-dynamic';
 
@@ -42,8 +41,7 @@ export async function DELETE(request: Request, { params }: Context) {
   if (denied) return denied;
 
   const { id } = await params;
-  const storeId = getPrivateStoreId();
-  if (!storeId) return NextResponse.json({ error: 'Document storage is not configured' }, { status: 503 });
+  if (!isStorageReady()) return NextResponse.json({ error: 'Document storage is not configured' }, { status: 503 });
 
   try {
     const application = await prisma.jobApplication.findUnique({ where: { id } });
@@ -51,8 +49,7 @@ export async function DELETE(request: Request, { params }: Context) {
 
     // Documents go first: if this fails, the row still points at what is left to delete.
     // The whole folder goes, including copies the applicant replaced before submitting.
-    const { blobs } = await list({ prefix: `recruitment/${application.uploadId}/`, storeId });
-    if (blobs.length) await del(blobs.map((blob) => blob.pathname), { storeId });
+    await deletePrivateFolder(application.uploadId);
     await prisma.jobApplication.delete({ where: { id } });
     return NextResponse.json({ success: true });
   } catch (error) {

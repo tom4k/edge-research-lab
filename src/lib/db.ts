@@ -1,8 +1,11 @@
-import { neon } from '@neondatabase/serverless';
+import { prisma } from './prisma';
 
 const databaseUrl = process.env.DATABASE_URL || process.env.POSTGRES_URL;
 
-export const sql = databaseUrl ? neon(databaseUrl) : null;
+/** Runs a parameterized query, for the tables that are not in the Prisma schema. */
+export const sql = databaseUrl
+  ? (query: TemplateStringsArray, ...values: unknown[]) => prisma.$queryRaw<any[]>(query, ...values)
+  : null;
 
 export async function initDbTables() {
   if (!sql) {
@@ -39,10 +42,10 @@ export async function initDbTables() {
       );
     `;
 
-    console.log('Vercel Postgres tables initialized successfully!');
+    console.log('Database tables initialized successfully!');
     return true;
   } catch (error) {
-    console.error('Failed to initialize Vercel Postgres tables:', error);
+    console.error('Failed to initialize Database tables:', error);
     return false;
   }
 }

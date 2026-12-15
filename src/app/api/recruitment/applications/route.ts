@@ -7,12 +7,12 @@ import { DOCUMENT_FIELDS, readDetails, validateDetails } from '@/lib/recruitment
 import {
   StoredFile,
   getIntake,
-  getPrivateStoreId,
   getRecruitmentSettings,
   isUploadId,
   notifyLab,
   verifyUpload
 } from '@/lib/recruitmentServer';
+import { isStorageReady } from '@/lib/storage';
 
 export const dynamic = 'force-dynamic';
 
@@ -23,12 +23,11 @@ const createReference = (post: string) =>
 
 const reject = (error: string, status = 400) => NextResponse.json({ error }, { status });
 
-/** Public: submits an application whose documents are already in the private store. */
+/** Public: submits an application whose documents are already in private storage. */
 export async function POST(request: Request) {
-  const storeId = getPrivateStoreId();
   const { state } = await getIntake();
   if (state === 'closed') return reject('Applications are closed.', 403);
-  if (state !== 'open' || !storeId) return reject('Online applications are not available right now.', 503);
+  if (state !== 'open') return reject('Online applications are not available right now.', 503);
 
   const body = await request.json().catch(() => null);
   if (!body || typeof body !== 'object' || !isUploadId(body.uploadId)) return reject('Invalid application.');
@@ -46,7 +45,7 @@ export async function POST(request: Request) {
     const uploads = (body.files && typeof body.files === 'object' ? body.files : {}) as Record<string, unknown>;
     const submitted = DOCUMENT_FIELDS.filter((field) => field.required || uploads[field.key]);
     const verified = await Promise.all(
-      submitted.map((field) => verifyUpload(body.uploadId, field, uploads[field.key], storeId))
+      submitted.map((field) => verifyUpload(body.uploadId, field, uploads[field.key]))
     );
     const files: Record<string, StoredFile> = {};
     for (const [i, field] of submitted.entries()) {
@@ -67,7 +66,7 @@ export async function POST(request: Request) {
       select: { id: true }
     });
 
-    after(() => notifyLab(id, details.post, new URL('/admin', request.url).toString()));
+    after(() => notifyLab(id, details.post, new URL('/admin', process.env.SITE_URL || request.url).toString()));
     return NextResponse.json({ success: true, id });
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
@@ -91,7 +90,7 @@ export async function GET(request: Request) {
     return NextResponse.json(
       {
         settings,
-        storageReady: !!getPrivateStoreId(),
+        storageReady: isStorageReady(),
         applications: applications.map(({ files, uploadId, ...application }) => ({
           ...application,
           documents: Object.keys((files ?? {}) as object)

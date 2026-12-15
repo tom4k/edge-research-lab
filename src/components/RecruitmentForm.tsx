@@ -17,7 +17,27 @@ import {
 
 type Errors = Record<string, string | undefined>;
 
-export function RecruitmentForm() {
+/** Stores one document and returns its path. `direct` sends it to this server instead of Vercel Blob. */
+async function uploadDocument(uploadId: string, key: string, file: File, direct: boolean): Promise<string> {
+  if (!direct) {
+    const blob = await uploadPresigned(`recruitment/${uploadId}/${key}`, file, {
+      access: 'private',
+      contentType: file.type,
+      handleUploadUrl: '/api/recruitment/upload'
+    });
+    return blob.pathname;
+  }
+  const res = await fetch(`/api/recruitment/upload?uploadId=${uploadId}&field=${key}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': file.type },
+    body: file
+  });
+  const stored = await res.json().catch(() => ({}));
+  if (!res.ok || !stored.pathname) throw new Error(stored.error || 'Upload failed');
+  return stored.pathname;
+}
+
+export function RecruitmentForm({ directUpload }: { directUpload: boolean }) {
   // Uploaded documents are remembered, so trying again does not send them twice.
   const uploadId = useRef<string | null>(null);
   const uploaded = useRef(new Map<string, { file: File; pathname: string }>());
@@ -72,13 +92,9 @@ export function RecruitmentForm() {
           pathnames[field.key] = previous.pathname;
           continue;
         }
-        const blob = await uploadPresigned(`recruitment/${uploadId.current}/${field.key}`, file, {
-          access: 'private',
-          contentType: file.type,
-          handleUploadUrl: '/api/recruitment/upload'
-        });
-        uploaded.current.set(field.key, { file, pathname: blob.pathname });
-        pathnames[field.key] = blob.pathname;
+        const pathname = await uploadDocument(uploadId.current, field.key, file, directUpload);
+        uploaded.current.set(field.key, { file, pathname });
+        pathnames[field.key] = pathname;
       }
 
       setProgress('Submitting your application…');

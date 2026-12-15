@@ -19,7 +19,7 @@ export function PersonImageUploadField({ initialUrl = '', name = 'Researcher' }:
     if (!file) return;
 
     setIsUploading(true);
-    setStatusMessage('Uploading photo to Vercel Storage...');
+    setStatusMessage('Uploading photo...');
     setPreviewUrl(URL.createObjectURL(file));
 
     try {
@@ -35,11 +35,7 @@ export function PersonImageUploadField({ initialUrl = '', name = 'Researcher' }:
       if (data.success && data.url) {
         setImageUrl(data.url);
         setPreviewUrl(data.url);
-        setStatusMessage(
-          data.storage === 'vercel-blob'
-            ? '✓ Successfully uploaded to Vercel Storage!'
-            : '✓ Photo saved successfully!'
-        );
+        setStatusMessage('✓ Photo saved successfully!');
       } else {
         throw new Error(data.error || 'Failed to upload image');
       }
@@ -60,7 +56,7 @@ export function PersonImageUploadField({ initialUrl = '', name = 'Researcher' }:
   return (
     <div className="field span-2" style={{ marginTop: '0.25rem' }}>
       <label style={{ display: 'block', fontWeight: 650, marginBottom: '0.4rem' }}>
-        Profile Photo (Vercel Storage)
+        Profile Photo
       </label>
 
       {/* Hidden input to ensure FormData picks up the image URL on form submit */}
