@@ -5,6 +5,7 @@ import { LabData, PageVisibilityMap, LabSettings, Publication } from '@/lib/type
 import { DEFAULT_THEME, clearVisitorTheme, visitorTheme, withThemeMark } from '@/lib/theme';
 import { seedData } from '@/lib/seedData';
 import { Spinner } from '@/components/Loading';
+import { useAuth } from './AuthContext';
 import { useToast } from './ToastContext';
 
 const STORAGE_KEY = 'edgesys-lab-data-v1';
@@ -81,6 +82,7 @@ export const DataProvider: React.FC<{ children: React.ReactNode; initialData?: L
 }) => {
   const [data, setData] = useState<LabData>(initialData || seedData);
   const { toast } = useToast();
+  const { user } = useAuth();
 
   // The server refuses a save that did not start from the newest content, so nobody undoes another
   // person's change. `staleSaves` marks the saves already queued when that happens: they are dropped.
@@ -112,10 +114,11 @@ export const DataProvider: React.FC<{ children: React.ReactNode; initialData?: L
     }
   }, []);
 
-  // Background fetch to keep client state revalidated
+  // Background fetch to keep client state revalidated, and again after signing in or out, because
+  // admins also get the people who are hidden from the website.
   useEffect(() => {
     reloadContent();
-  }, [reloadContent]);
+  }, [reloadContent, user?.id]);
 
   // Show the visitor's own theme if they picked one, or the site's (light by default)
   useEffect(() => {

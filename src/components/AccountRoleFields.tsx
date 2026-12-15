@@ -33,7 +33,7 @@ export function AccountRoleFields({ account, people, users }: { account: AdminUs
             {!account.personId && <option value={NEW_PROFILE}>They create it when they first sign in</option>}
             {people.map((person) => (
               <option key={person.id} value={person.id} disabled={taken.has(person.id)}>
-                {person.name} ({person.role}){taken.has(person.id) ? ', already has a login' : ''}
+                {person.name} ({person.role}{person.hidden ? ', hidden now' : ''}){taken.has(person.id) ? ', already has a login' : ''}
               </option>
             ))}
           </select>

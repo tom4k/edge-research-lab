@@ -69,6 +69,8 @@ model Person {
   orcid      String?
   dblpId     String?  @map("dblp_id")
   linkedin   String?
+  /// Kept in the CMS but not shown on the website, such as someone whose login was removed.
+  hidden     Boolean  @default(false)
   createdAt  DateTime @default(now()) @map("created_at")
 
   publications Publication[]

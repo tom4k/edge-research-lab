@@ -9,7 +9,7 @@ import { OrbitHero } from '@/components/OrbitHero';
 import { PersonCard } from '@/components/PersonCard';
 import { ProjectCard } from '@/components/ProjectCard';
 import { PublicationRow } from '@/components/PublicationRow';
-import { compareGroups } from '@/lib/people';
+import { compareGroups, visiblePeople } from '@/lib/people';
 import { getUniqueLabPublications } from '@/lib/publicationUtils';
 
 export function HomePage() {
@@ -27,7 +27,7 @@ export function HomePage() {
   const projects = active?.projects ? data.projects.slice(0, 4) : [];
   // Sorting keeps the CMS order within each group.
   const people = active?.people
-    ? data.people.filter((p) => p.group !== 'Alumni').sort((a, b) => compareGroups(a.group, b.group)).slice(0, 4)
+    ? visiblePeople(data.people).filter((p) => p.group !== 'Alumni').sort((a, b) => compareGroups(a.group, b.group)).slice(0, 4)
     : [];
 
   const firstLink = active?.research

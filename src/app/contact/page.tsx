@@ -3,6 +3,7 @@
 import React from 'react';
 import Link from 'next/link';
 import { useData } from '@/context/DataContext';
+import { visiblePeople } from '@/lib/people';
 import { Globe } from '@/components/Brand';
 import { PageGuard } from '@/components/PageGuard';
 import { PageHeading } from '@/components/PageHeading';
@@ -10,7 +11,7 @@ import { PageHeading } from '@/components/PageHeading';
 export default function ContactPage() {
   const { data } = useData();
   const s = data.settings;
-  const faculty = data.people.filter((p) => p.group === 'Faculty' && p.email);
+  const faculty = visiblePeople(data.people).filter((p) => p.group === 'Faculty' && p.email);
 
   return (
     <PageGuard pageKey="contact" title="Contact">
