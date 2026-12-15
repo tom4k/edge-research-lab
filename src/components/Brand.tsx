@@ -63,13 +63,16 @@ export function Themed({ light, dark, alt, className = '' }: { light: string; da
 
 const HEARTBEAT = '89.3,67.7 112,67.7 117.6,75.7 127.3,12 139.4,92 148.2,54.7 153.9,67.7 183.8,67.7';
 
-/** The wordmark. A light runs along its heartbeat line once on arrival, and again on hover. */
-export const Wordmark = () => (
+/** The header logo: the orbit, PULSE and IIIT Kottayam. A light runs along its heartbeat line once on arrival, and again on hover. */
+export const HeaderLogo = () => (
   <>
-    <Themed light="/brand/word-color.svg" dark="/brand/word-reverse.svg" alt="PULSE" />
-    <svg className="wordmark-beat" viewBox="4.5 6 425 98" aria-hidden="true">
-      <polyline points={HEARTBEAT} pathLength={100} />
-    </svg>
+    <Themed className="brand-orbit" light="/brand/orbit-color.svg" dark="/brand/orbit-reverse.svg" alt="" />
+    <span className="brand-word">
+      <Themed light="/brand/word-iiit-color.svg" dark="/brand/word-iiit-reverse.svg" alt="PULSE, IIIT Kottayam" />
+      <svg className="wordmark-beat" viewBox="4.5 6 425 136" aria-hidden="true">
+        <polyline points={HEARTBEAT} pathLength={100} />
+      </svg>
+    </span>
   </>
 );
 

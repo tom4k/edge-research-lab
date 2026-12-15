@@ -4,7 +4,7 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useData } from '@/context/DataContext';
-import { Wordmark } from '@/components/Brand';
+import { HeaderLogo } from '@/components/Brand';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { getNavItems } from '@/lib/navigation';
 
@@ -23,8 +23,8 @@ export const SiteHeader: React.FC = () => {
         if (e.key === 'Escape') setMobileMenuOpen(false);
       }}
     >
-      <Link className="brand" href="/" aria-label={`${data.settings.labName} home`} onClick={() => setMobileMenuOpen(false)}>
-        <Wordmark />
+      <Link className="brand" href="/" aria-label="PULSE, IIIT Kottayam, home" onClick={() => setMobileMenuOpen(false)}>
+        <HeaderLogo />
       </Link>
 
       <button
