@@ -53,6 +53,18 @@ export async function verifyPassword(password: string, hash: string): Promise<bo
   return bcrypt.compare(password, hash);
 }
 
+/** Finds accounts by username or email, ignoring case. Several accounts may share an email. */
+export async function findAccounts(identifier: string) {
+  const wanted = identifier.trim().toLowerCase();
+  const accounts = await prisma.adminUser.findMany({
+    where: { OR: [{ username: wanted }, { email: { equals: wanted, mode: 'insensitive' } }] }
+  });
+  // The database treats % and _ as wildcards in a case-insensitive match, so compare again here.
+  return accounts
+    .filter((a) => a.username === wanted || a.email.toLowerCase() === wanted)
+    .sort((a, b) => Number(b.username === wanted) - Number(a.username === wanted));
+}
+
 export async function signToken(userId: string): Promise<string> {
   return new SignJWT({})
     .setProtectedHeader({ alg: 'HS256' })
