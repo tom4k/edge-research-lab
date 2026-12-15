@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { BusyButton } from '@/components/Loading';
 
 async function post(url: string, body: unknown): Promise<string | null> {
   try {
@@ -118,9 +119,9 @@ export default function ResetPasswordPage() {
                   {error}
                 </p>
               )}
-              <button className="button" type="submit" disabled={busy}>
-                {busy ? 'Please wait...' : token ? 'Change password' : 'Send reset link'}
-              </button>
+              <BusyButton type="submit" busy={busy} busyLabel={token ? 'Changing password…' : 'Sending link…'}>
+                {token ? 'Change password' : 'Send reset link'}
+              </BusyButton>
             </form>
           </>
         )}

@@ -10,10 +10,13 @@ type SessionUser = Omit<AdminUser, 'createdAt'>;
 interface AuthContextType {
   user: SessionUser | null;
   isAuthenticated: boolean;
+  /** True until the server has said whether someone is signed in. */
+  isCheckingSession: boolean;
   isSuperAdmin: boolean;
   usersList: AdminUser[];
+  isLoadingUsers: boolean;
   login: (username: string, password: string) => Promise<boolean>;
-  logout: () => void;
+  logout: () => Promise<void>;
   addAdminUser: (newUser: { username: string; name: string; email: string; role: UserRole; password: string }) => Promise<boolean>;
   updateAdminUser: (userId: string, updatedFields: { name?: string; email?: string; role?: UserRole; password?: string }) => Promise<boolean>;
   removeAdminUser: (userId: string) => Promise<boolean>;
@@ -22,10 +25,12 @@ interface AuthContextType {
 const AuthContext = createContext<AuthContextType>({
   user: null,
   isAuthenticated: false,
+  isCheckingSession: true,
   isSuperAdmin: false,
   usersList: [],
+  isLoadingUsers: false,
   login: async () => false,
-  logout: () => {},
+  logout: async () => {},
   addAdminUser: async () => false,
   updateAdminUser: async () => false,
   removeAdminUser: async () => false
@@ -47,6 +52,8 @@ const messageOf = (err: unknown) => (err instanceof Error ? err.message : 'Reque
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<SessionUser | null>(null);
   const [usersList, setUsersList] = useState<AdminUser[]>([]);
+  const [isCheckingSession, setIsCheckingSession] = useState(true);
+  const [isLoadingUsers, setIsLoadingUsers] = useState(false);
   const { toast } = useToast();
   const isAdminPage = !!usePathname()?.startsWith('/admin');
 
@@ -62,7 +69,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     if (!isAdminPage) return;
     callApi('/api/auth/me', 'GET')
       .then((data) => setUser(data.user))
-      .catch(() => setUser(null));
+      .catch(() => setUser(null))
+      .finally(() => setIsCheckingSession(false));
   }, [isAdminPage]);
 
   const isSuperAdmin = user?.role === 'superadmin';
@@ -72,9 +80,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setUsersList([]);
       return;
     }
+    setIsLoadingUsers(true);
     callApi('/api/auth/users', 'GET')
       .then((data) => setUsersList(data.users))
-      .catch((err) => toast(messageOf(err)));
+      .catch((err) => toast(messageOf(err)))
+      .finally(() => setIsLoadingUsers(false));
   }, [isSuperAdmin, toast]);
 
   const login = useCallback(
@@ -153,8 +163,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       value={{
         user,
         isAuthenticated: !!user,
+        isCheckingSession,
         isSuperAdmin,
         usersList,
+        isLoadingUsers,
         login,
         logout,
         addAdminUser,

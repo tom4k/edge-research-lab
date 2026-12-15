@@ -385,7 +385,7 @@ input:checked + .slider:before { transform: translateX(22px); }
 .modal-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 20px; }
 .modal-header h2 { margin: 0; font-size: 28px; line-height: 1.2; }
 
-.toast-container { position: fixed; right: 20px; bottom: 20px; z-index: 800; display: grid; gap: 10px; }
+.toast-container { position: fixed; right: 20px; bottom: 20px; z-index: 100000; display: grid; gap: 10px; }
 .toast { background: var(--surface); color: var(--text); border: 1.5px solid var(--emblem); padding: 13px 16px; border-radius: 10px; }
 
 /* Lightbox Modal — Large Full-Screen Experience */
@@ -674,3 +674,37 @@ input:checked + .slider:before { transform: translateX(22px); }
 .application-positions { display: flex; flex-wrap: wrap; gap: 8px; }
 .application-filter-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
 .application-filter-summary { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; }
+
+/* Loading. The marks are still by default; they turn only where motion is welcome, and fade elsewhere. */
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.spinner { flex: none; display: inline-block; width: 1em; height: 1em; border-radius: 50%; border: 2px solid color-mix(in srgb, currentColor 30%, transparent); border-top-color: currentColor; vertical-align: -.125em; animation: wait-fade 1s ease-in-out infinite alternate; }
+.busy-note { display: flex; align-items: center; gap: 6px; margin-top: 6px; color: var(--muted); }
+.pulse-loader { display: grid; justify-items: center; gap: 12px; padding: 24px; color: var(--muted); text-align: center; }
+.pulse-loader svg { height: 48px; fill: none; stroke: color-mix(in srgb, var(--emblem) 30%, transparent); stroke-width: 4.7; stroke-linecap: round; stroke-linejoin: round; overflow: visible; }
+.pulse-loader-beat { stroke: var(--accent); stroke-width: 6; animation: wait-fade 1s ease-in-out infinite alternate; }
+.progress-bar { appearance: none; display: block; width: min(320px, 100%); height: 8px; border: 0; border-radius: 4px; overflow: hidden; background: var(--line); }
+.progress-bar::-webkit-progress-bar { background: var(--line); }
+.progress-bar::-webkit-progress-value { background: var(--accent); transition: width .2s linear; }
+.progress-bar::-moz-progress-bar { background: var(--accent); }
+/* Quick pages never show the bar: it waits a moment before it appears. */
+.navigation-progress { position: fixed; inset: 0 0 auto; z-index: 900; height: 4px; overflow: hidden; background: color-mix(in srgb, var(--accent) 30%, var(--bg)); animation: wait-appear .15s .15s both; }
+.navigation-progress::after { content: ""; position: absolute; inset: 0; background: var(--accent); animation: wait-fade 1s ease-in-out infinite alternate; }
+/* Above the admin dialogs, which are at 99999. */
+.save-status { position: fixed; left: 50%; bottom: 20px; z-index: 100000; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; padding: 12px 18px; border-radius: 10px; background: var(--navy); color: #fff; font-weight: 600; pointer-events: none; animation: wait-appear .15s .15s both; }
+:is(.gallery-card, .portrait):has(img[data-loading]) { animation: wait-frame 1s ease-in-out infinite alternate; }
+.lightbox-img-wrapper { position: relative; }
+.lightbox-img-wrapper .pulse-loader { display: none; }
+.lightbox-img-wrapper .pulse-loader svg { stroke: rgba(255, 255, 255, .35); }
+.lightbox-img[data-loading] { opacity: 0; }
+.lightbox-img[data-loading] + .pulse-loader { position: absolute; display: grid; color: #fff; animation: wait-appear .15s .15s both; }
+@keyframes wait-fade { from { opacity: 1; } to { opacity: .35; } }
+@keyframes wait-appear { from { opacity: 0; } }
+@keyframes wait-frame { to { background-color: var(--line); } }
+@keyframes wait-sweep { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion="off"]) {
+    .spinner { animation: turn .8s linear infinite; }
+    .pulse-loader-beat { stroke-dasharray: 16 200; animation: run-beat 1.4s linear infinite; }
+    .navigation-progress::after { width: 40%; animation: wait-sweep 1.1s ease-in-out infinite; }
+  }
+}

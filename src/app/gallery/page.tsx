@@ -3,7 +3,9 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { useData } from '@/context/DataContext';
+import { LoadingImage } from '@/components/LoadingImage';
 import { PageGuard } from '@/components/PageGuard';
+import { PulseLoader } from '@/components/Loading';
 import { PageHeading } from '@/components/PageHeading';
 import { GalleryItem } from '@/lib/types';
 
@@ -89,7 +91,7 @@ export default function GalleryPage() {
                   onClick={() => openLightbox(index)}
                   aria-label={`View larger: ${item.title || 'photo'}`}
                 >
-                  <img src={item.imageUrl} alt="" className="gallery-thumb-img" loading="lazy" />
+                  <LoadingImage src={item.imageUrl} alt="" className="gallery-thumb-img" loading="lazy" />
                 </button>
               ))}
             </div>
@@ -152,7 +154,7 @@ export default function GalleryPage() {
                   className="lightbox-img-wrapper"
                   onClick={(e) => e.stopPropagation()}
                 >
-                  <img
+                  <LoadingImage
                     src={activeItem.imageUrl}
                     alt={activeItem.caption || activeItem.title || 'Gallery photo'}
                     className={`lightbox-img ${isZoomed ? 'zoomed' : ''}`}
@@ -162,6 +164,7 @@ export default function GalleryPage() {
                     }}
                     title={isZoomed ? 'Click to reset zoom' : 'Click to zoom in'}
                   />
+                  <PulseLoader label="Loading photo…" />
                 </div>
               </div>
 

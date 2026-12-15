@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import Link from 'next/link';
 import { useAuth } from '@/context/AuthContext';
 import { useData } from '@/context/DataContext';
@@ -9,14 +9,15 @@ import { THEME_ICONS, iconFor } from '@/components/Brand';
 import { PageVisibilityMap, UserRole } from '@/lib/types';
 import { DEFAULT_THEME } from '@/lib/theme';
 import { seedData } from '@/lib/seedData';
+import { BusyButton, PulseLoader, Spinner } from '@/components/Loading';
 import { PersonImageUploadField } from '@/components/PersonImageUploadField';
 import { GalleryImageUploadField } from '@/components/GalleryImageUploadField';
 import { RecruitmentAdmin } from '@/components/RecruitmentAdmin';
 import { getUniqueLabPublications, formatLinkedInUrl } from '@/lib/publicationUtils';
 
 export default function AdminPage() {
-  const { user, isAuthenticated, isSuperAdmin, login, logout, usersList, addAdminUser, updateAdminUser, removeAdminUser } = useAuth();
-  const { data, updateSettings, togglePageActive, addItem, updateItem, deleteItem, moveItem, reorderItems, setPersonPublications, importJSON, exportJSON, resetDemoData } = useData();
+  const { user, isAuthenticated, isCheckingSession, isSuperAdmin, login, logout, usersList, isLoadingUsers, addAdminUser, updateAdminUser, removeAdminUser } = useAuth();
+  const { data, isSaving, updateSettings, togglePageActive, addItem, updateItem, deleteItem, moveItem, reorderItems, setPersonPublications, importJSON, exportJSON, resetDemoData } = useData();
   const { toast } = useToast();
 
   const [usernameInput, setUsernameInput] = useState('');
@@ -30,6 +31,9 @@ export default function AdminPage() {
   const [curatingPerson, setCuratingPerson] = useState<any>(null);
   const [syncingPersonId, setSyncingPersonId] = useState<string | null>(null);
   const [isReorderingPeople, setIsReorderingPeople] = useState(false);
+  // The account action under way: 'login', 'logout', 'create', 'update', or the ID of a user being removed.
+  const [accountBusy, setAccountBusy] = useState<string | null>(null);
+  const [isPhotoUploading, setIsPhotoUploading] = useState(false);
   const [draggedPersonIndex, setDraggedPersonIndex] = useState<number | null>(null);
 
   // Table Filter & Search States
@@ -46,6 +50,19 @@ export default function AdminPage() {
   const [newPassword, setNewPassword] = useState('');
   const [newRole, setNewRole] = useState<UserRole>('admin');
 
+  const withAccountBusy = async <T,>(key: string, action: () => Promise<T>) => {
+    setAccountBusy(key);
+    try {
+      return await action();
+    } finally {
+      setAccountBusy(null);
+    }
+  };
+
+  // A sync takes a while, so its result must be added to the content as it is by then.
+  const latestSetPersonPublications = useRef(setPersonPublications);
+  latestSetPersonPublications.current = setPersonPublications;
+
   const handleSyncPublications = async (personId: string, scholarUrl: string, personName: string) => {
     if (!scholarUrl) {
       toast('Please provide a Google Scholar profile URL for ' + personName);
@@ -61,7 +78,7 @@ export default function AdminPage() {
       });
       const resData = await res.json();
       if (resData.success && Array.isArray(resData.publications)) {
-        setPersonPublications(personId, personName, resData.publications);
+        latestSetPersonPublications.current(personId, personName, resData.publications);
       } else {
         toast(resData.error || 'Failed to fetch publications from Google Scholar');
       }
@@ -74,18 +91,20 @@ export default function AdminPage() {
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
-    await login(usernameInput, passwordInput);
+    await withAccountBusy('login', () => login(usernameInput, passwordInput));
   };
 
   const handleCreateUser = async (e: React.FormEvent) => {
     e.preventDefault();
-    const success = await addAdminUser({
-      username: newUsername,
-      name: newName,
-      email: newEmail,
-      role: newRole,
-      password: newPassword
-    });
+    const success = await withAccountBusy('create', () =>
+      addAdminUser({
+        username: newUsername,
+        name: newName,
+        email: newEmail,
+        role: newRole,
+        password: newPassword
+      })
+    );
     if (success) {
       setShowAddUserModal(false);
       setNewUsername('');
@@ -95,6 +114,16 @@ export default function AdminPage() {
       setNewRole('admin');
     }
   };
+
+  if (isCheckingSession && !user) {
+    return (
+      <div className="page">
+        <div className="login-card">
+          <PulseLoader label="Checking your sign-in…" />
+        </div>
+      </div>
+    );
+  }
 
   if (!isAuthenticated || !user) {
     return (
@@ -127,9 +156,9 @@ export default function AdminPage() {
                 onChange={(e) => setPasswordInput(e.target.value)}
               />
             </div>
-            <button className="button" type="submit">
+            <BusyButton type="submit" busy={accountBusy === 'login'} busyLabel="Signing in…">
               Sign In
-            </button>
+            </BusyButton>
             <Link className="link" href="/admin/reset-password">
               Forgot password?
             </Link>
@@ -206,9 +235,16 @@ export default function AdminPage() {
           <button className={adminSection === 'data' ? 'active' : ''} onClick={() => setAdminSection('data')}>
             Import / Export
           </button>
-          <button id="admin-logout" onClick={logout} style={{ marginTop: '16px', color: 'var(--danger)' }}>
+          <BusyButton
+            id="admin-logout"
+            className=""
+            busy={accountBusy === 'logout'}
+            busyLabel="Signing out…"
+            onClick={() => withAccountBusy('logout', logout)}
+            style={{ marginTop: '16px', color: 'var(--danger)' }}
+          >
             Sign out
-          </button>
+          </BusyButton>
         </nav>
       </aside>
 
@@ -321,11 +357,13 @@ export default function AdminPage() {
                       style={{ maxWidth: '360px' }}
                     />
                     <span style={{ fontSize: '0.86rem', color: 'var(--muted)', fontWeight: 600 }}>
-                      Showing {filteredUsers.length} of {usersList.length} admin accounts
+                      {!isLoadingUsers && `Showing ${filteredUsers.length} of ${usersList.length} admin accounts`}
                     </span>
                   </div>
 
-                  {filteredUsers.length > 0 ? (
+                  {isLoadingUsers ? (
+                    <PulseLoader label="Loading admin accounts…" />
+                  ) : filteredUsers.length > 0 ? (
                     <table className="admin-table">
                       <thead>
                         <tr>
@@ -361,16 +399,19 @@ export default function AdminPage() {
                                     ✏️ Edit
                                   </button>
                                   {u.id !== user.id && (
-                                    <button
+                                    <BusyButton
                                       className="button-danger"
+                                      busy={accountBusy === u.id}
+                                      busyLabel="Removing…"
+                                      disabled={!!accountBusy}
                                       onClick={() => {
                                         if (confirm(`Remove admin account for ${u.name}?`)) {
-                                          removeAdminUser(u.id);
+                                          withAccountBusy(u.id, () => removeAdminUser(u.id));
                                         }
                                       }}
                                     >
                                       🗑️ Remove
-                                    </button>
+                                    </BusyButton>
                                   )}
                                 </div>
                               </td>
@@ -539,9 +580,9 @@ export default function AdminPage() {
                 <input className="input" name="location" defaultValue={data.settings.location} />
               </div>
               <div className="span-2">
-                <button className="button" type="submit">
+                <BusyButton type="submit" busy={isSaving} busyLabel="Saving…">
                   Save Settings
-                </button>
+                </BusyButton>
               </div>
             </form>
           </div>
@@ -889,11 +930,11 @@ export default function AdminPage() {
                                           <div style={{ display: 'flex', gap: '0.35rem' }}>
                                             <button
                                               className="button button-small button-outline"
-                                              disabled={syncingPersonId === item.id}
+                                              disabled={!!syncingPersonId}
                                               onClick={() => handleSyncPublications(item.id, item.scholarUrl, item.name)}
                                               style={{ fontSize: '0.75rem', padding: '3px 8px' }}
                                             >
-                                              {syncingPersonId === item.id ? 'Syncing...' : '🔄 Sync'}
+                                              {syncingPersonId === item.id ? <><Spinner /> Syncing…</> : '🔄 Sync'}
                                             </button>
                                             <button
                                               className="button button-small button-secondary"
@@ -1227,12 +1268,14 @@ export default function AdminPage() {
                 const role = String(formData.get('role')) as UserRole;
                 const password = String(formData.get('password')).trim();
 
-                const success = await updateAdminUser(editingUser.id, {
-                  name,
-                  email,
-                  role,
-                  ...(password ? { password } : {})
-                });
+                const success = await withAccountBusy('update', () =>
+                  updateAdminUser(editingUser.id, {
+                    name,
+                    email,
+                    role,
+                    ...(password ? { password } : {})
+                  })
+                );
 
                 if (success) {
                   setEditingUser(null);
@@ -1264,9 +1307,9 @@ export default function AdminPage() {
                 />
               </div>
               <div className="span-2">
-                <button className="button" type="submit">
+                <BusyButton type="submit" busy={accountBusy === 'update'} busyLabel="Saving…">
                   Update Admin Details
-                </button>
+                </BusyButton>
               </div>
             </form>
           </div>
@@ -1334,9 +1377,9 @@ export default function AdminPage() {
                 </select>
               </div>
               <div className="span-2">
-                <button className="button" type="submit">
+                <BusyButton type="submit" busy={accountBusy === 'create'} busyLabel="Creating account…">
                   Create Account
-                </button>
+                </BusyButton>
               </div>
             </form>
           </div>
@@ -1459,6 +1502,7 @@ export default function AdminPage() {
                   </div>
                   <div className="field span-2"><label>Research Interests</label><input className="input" name="interests" defaultValue={editingItem.data?.interests || ''} /></div>
                   <PersonImageUploadField
+                    onUploadingChange={setIsPhotoUploading}
                     initialUrl={editingItem.data?.image || ''}
                     name={editingItem.data?.name || 'Researcher'}
                   />
@@ -1542,6 +1586,7 @@ export default function AdminPage() {
               {editingItem.collection === 'gallery' && (
                 <>
                   <GalleryImageUploadField
+                    onUploadingChange={setIsPhotoUploading}
                     initialUrl={editingItem.data?.imageUrl || ''}
                     name="imageUrl"
                   />
@@ -1669,9 +1714,9 @@ export default function AdminPage() {
               )}
 
               <div className="span-2">
-                <button className="button" type="submit">
+                <BusyButton type="submit" busy={isPhotoUploading} busyLabel="Waiting for the photo…">
                   Save Item
-                </button>
+                </BusyButton>
               </div>
             </form>
           </div>
@@ -1720,10 +1765,10 @@ export default function AdminPage() {
             <div style={{ marginTop: '1rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <button
                 className="button button-small button-outline"
-                disabled={syncingPersonId === curatingPerson.id}
+                disabled={!!syncingPersonId}
                 onClick={() => handleSyncPublications(curatingPerson.id, curatingPerson.scholarUrl, curatingPerson.name)}
               >
-                {syncingPersonId === curatingPerson.id ? 'Syncing...' : '🔄 Re-Sync Google Scholar'}
+                {syncingPersonId === curatingPerson.id ? <><Spinner /> Syncing…</> : '🔄 Re-Sync Google Scholar'}
               </button>
             </div>
 
@@ -1734,6 +1779,10 @@ export default function AdminPage() {
                   if (p.personId) return p.personId === curatingPerson.id;
                   return !!(lastName && lastName.length >= 2 && p.authors?.toLowerCase().includes(lastName));
                 });
+
+                if (personPubs.length === 0 && syncingPersonId === curatingPerson.id) {
+                  return <PulseLoader label="Fetching papers from Google Scholar…" />;
+                }
 
                 if (personPubs.length === 0) {
                   return (
