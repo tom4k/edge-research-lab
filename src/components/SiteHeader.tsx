@@ -32,6 +32,7 @@ export const SiteHeader: React.FC = () => {
     ...(activePages.gallery !== false ? [{ href: '/gallery', label: 'Gallery', active: pathname === '/gallery' }] : []),
     ...(activePages.projects ? [{ href: '/projects', label: 'Projects', active: pathname === '/projects' }] : []),
     ...(activePages.news ? [{ href: '/news', label: 'News', active: pathname === '/news' }] : []),
+    ...(activePages.recruitment ? [{ href: '/recruitment', label: 'Recruitment', active: pathname === '/recruitment' }] : []),
     ...(activePages.contact ? [{ href: '/contact', label: 'Contact', active: pathname === '/contact' }] : [])
   ];
 

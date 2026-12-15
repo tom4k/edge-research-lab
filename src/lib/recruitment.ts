@@ -1,0 +1,113 @@
+// Shared by the public form and the server, so both apply the same rules.
+
+export const ADVERTISEMENT_PDF = '/recruitment/advertisement-srf-jrf-isro-respond.pdf';
+export const APPLICATION_FORM_PDF = '/recruitment/application-form-srf-jrf-isro-respond.pdf';
+
+export const DEFAULT_CLOSES_ON = '2026-12-25';
+
+export const POSTS = ['JRF', 'SRF'] as const;
+export const QUALIFICATIONS = ['B.E. / B.Tech', 'M.E. / M.Tech', 'MCA', 'M.Sc', 'Other'] as const;
+export const EXAMS = ['GATE', 'CSIR-UGC NET', 'Other'] as const;
+export const APPLICATION_STATUSES = ['New', 'Under review', 'Shortlisted', 'Not selected'] as const;
+
+export interface RecruitmentSettings {
+  acceptingApplications: boolean;
+  closesOn: string; // YYYY-MM-DD, inclusive, Indian time
+  notice: string;
+}
+
+export interface DocumentField {
+  key: string;
+  label: string;
+  hint?: string;
+  required: boolean;
+  maxMb: number;
+  kind: 'pdf' | 'photo';
+}
+
+export const DOCUMENT_FIELDS: DocumentField[] = [
+  { key: 'application_form', label: 'Application form (filled and signed)', hint: 'Use the prescribed form', required: true, maxMb: 2, kind: 'pdf' },
+  { key: 'scorecard', label: 'GATE / NET certificate', required: true, maxMb: 2, kind: 'pdf' },
+  { key: 'photo', label: 'Passport-size photo', hint: 'Recent photo', required: true, maxMb: 1, kind: 'photo' },
+  { key: 'cv', label: 'CV', required: true, maxMb: 2, kind: 'pdf' },
+  { key: 'dob_proof', label: 'Date of birth proof', required: true, maxMb: 2, kind: 'pdf' },
+  { key: 'cert_10', label: 'Class X certificate and marksheet', hint: 'Both in one PDF', required: true, maxMb: 3, kind: 'pdf' },
+  { key: 'cert_12', label: 'Class XII certificate and marksheet', hint: 'Both in one PDF', required: true, maxMb: 3, kind: 'pdf' },
+  { key: 'cert_ug', label: 'UG certificate and consolidated marksheet', hint: 'Both in one PDF', required: true, maxMb: 3, kind: 'pdf' },
+  { key: 'cert_pg', label: 'PG certificate and consolidated marksheet', hint: 'If applicable', required: false, maxMb: 3, kind: 'pdf' },
+  { key: 'caste_cert', label: 'Caste certificate', hint: 'If applicable', required: false, maxMb: 2, kind: 'pdf' },
+  { key: 'other_docs', label: 'Any other documents', hint: 'Experience certificates (for SRF), awards, publications etc. in one PDF', required: false, maxMb: 5, kind: 'pdf' }
+];
+
+export const contentTypesFor = (field: DocumentField) =>
+  field.kind === 'photo' ? ['image/jpeg', 'image/png'] : ['application/pdf'];
+
+export const formatHint = (field: DocumentField) =>
+  `${field.hint ? `${field.hint} · ` : ''}${field.kind === 'photo' ? 'JPG or PNG' : 'PDF'}, max ${field.maxMb} MB`;
+
+/** Returns a message when the file cannot be accepted for this field. */
+export function checkFile(field: DocumentField, file: { size: number; type: string } | null): string | null {
+  if (!file || file.size === 0) return field.required ? 'Please upload this document.' : null;
+  if (!contentTypesFor(field).includes(file.type)) {
+    return `This file must be a ${field.kind === 'photo' ? 'JPG or PNG image' : 'PDF'}.`;
+  }
+  if (file.size > field.maxMb * 1024 * 1024) return `This file is larger than ${field.maxMb} MB.`;
+  return null;
+}
+
+export interface ApplicantDetails {
+  post: string;
+  name: string;
+  email: string;
+  phone: string;
+  qualification: string;
+  branch: string;
+  marks: string;
+  exam: string;
+  examOther: string;
+  examDetails: string;
+}
+
+export function readDetails(source: Record<string, unknown>): ApplicantDetails {
+  const text = (key: string) => (typeof source[key] === 'string' ? (source[key] as string).trim() : '');
+  return {
+    post: text('post'),
+    name: text('name'),
+    email: text('email'),
+    phone: text('phone'),
+    qualification: text('qualification'),
+    branch: text('branch'),
+    marks: text('marks'),
+    exam: text('exam'),
+    examOther: text('examOther'),
+    examDetails: text('examDetails')
+  };
+}
+
+/** Returns one message per invalid field, keyed by field name. */
+export function validateDetails(d: ApplicantDetails): Partial<Record<keyof ApplicantDetails, string>> {
+  const errors: Partial<Record<keyof ApplicantDetails, string>> = {};
+  const oneOf = (list: readonly string[], value: string) => list.includes(value);
+
+  if (!oneOf(POSTS, d.post)) errors.post = 'Please select the post.';
+  if (!d.name) errors.name = 'Please enter your full name.';
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.email)) errors.email = 'Please enter a valid email address.';
+  if (!/^[0-9+\-\s]{10,15}$/.test(d.phone)) errors.phone = 'Please enter a valid phone number.';
+  if (!oneOf(QUALIFICATIONS, d.qualification)) errors.qualification = 'Please select your qualification.';
+  if (!d.branch) errors.branch = 'Please enter your branch.';
+  if (!d.marks) errors.marks = 'Please enter your marks or CGPA.';
+  if (!oneOf(EXAMS, d.exam)) errors.exam = 'Please select the qualifying exam.';
+  if (d.exam === 'Other' && !d.examOther) errors.examOther = 'Please enter the name of the exam.';
+  if (!d.examDetails) errors.examDetails = 'Please enter the exam details.';
+
+  for (const key of Object.keys(d) as (keyof ApplicantDetails)[]) {
+    if (d[key].length > 200) errors[key] = 'Please use 200 characters or fewer.';
+  }
+  return errors;
+}
+
+export function isPastClosingDate(closesOn: string, now = Date.now()): boolean {
+  return now > Date.parse(`${closesOn}T23:59:59.999+05:30`);
+}
+
+export const formatClosingDate = (closesOn: string) => closesOn.split('-').reverse().join('.');

@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useData } from '@/context/DataContext';
 import { useToast } from '@/context/ToastContext';
 import { Publication } from '@/lib/types';
+import { NewsCard, sortNews } from '@/components/NewsCard';
 import { getUniqueLabPublications, formatPublicationMilestone } from '@/lib/publicationUtils';
 
 export default function HomePage() {
@@ -51,6 +52,8 @@ export default function HomePage() {
       .slice(0, 3);
   }, [uniqueLabPubs]);
 
+  const latestNews = s.activePages?.news ? sortNews(data.news || []).slice(0, 3) : [];
+
   const displayStats = [
     {
       value: formatPublicationMilestone(pubCount),
@@ -94,6 +97,25 @@ export default function HomePage() {
           </div>
         </div>
       </section>
+
+      {latestNews.length > 0 && (
+        <section className="section section-tight">
+          <div className="section-heading">
+            <div>
+              <span className="eyebrow">News & announcements</span>
+              <h2>Latest from the lab.</h2>
+            </div>
+            <Link className="button button-outline" href="/news">
+              All news
+            </Link>
+          </div>
+          <div className="grid grid-3">
+            {latestNews.map((item) => (
+              <NewsCard key={item.id} item={item} />
+            ))}
+          </div>
+        </section>
+      )}
 
       <section className="section section-tight">
         <div className="stats-grid">

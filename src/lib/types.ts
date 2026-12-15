@@ -17,6 +17,7 @@ export interface PageVisibilityMap {
   gallery?: boolean;
   projects: boolean;
   news: boolean;
+  recruitment?: boolean;
   contact: boolean;
 }
 
@@ -110,6 +111,7 @@ export interface NewsItem {
   date: string;
   category: string;
   summary: string;
+  link?: string;
 }
 
 export interface GalleryItem {

@@ -68,7 +68,8 @@ export const SiteFooter: React.FC = () => {
         {active.gallery !== false && <Link href="/gallery">Gallery</Link>}
         {active.projects && <Link href="/projects">Projects</Link>}
         {active.people && <Link href="/people">People</Link>}
-        {active.news && <Link href="/news">News & Events</Link>}
+        {active.news && <Link href="/news">News & Announcements</Link>}
+        {active.recruitment && <Link href="/recruitment">Recruitment</Link>}
       </div>
 
       <div>

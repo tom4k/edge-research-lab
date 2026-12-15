@@ -43,7 +43,12 @@ export async function getLabData(): Promise<LabData> {
       prisma.person.findMany(),
       prisma.publication.findMany(),
       prisma.project.findMany(),
-      prisma.newsItem.findMany()
+      // Without this fallback, a database that lacks the link column would show demo content site-wide.
+      prisma.newsItem.findMany().catch(() =>
+        prisma.newsItem.findMany({
+          select: { id: true, title: true, date: true, category: true, summary: true }
+        })
+      )
     ]);
 
     if (!settingsDb) {
@@ -144,7 +149,8 @@ export async function getLabData(): Promise<LabData> {
         title: n.title,
         date: n.date,
         category: n.category,
-        summary: n.summary
+        summary: n.summary,
+        link: n.link || ''
       }))
     };
   } catch (error) {
