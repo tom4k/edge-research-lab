@@ -1,10 +1,9 @@
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import { PageGuard } from '@/components/PageGuard';
 import { PageHeading } from '@/components/PageHeading';
-import { RecruitmentForm } from '@/components/RecruitmentForm';
 import { ADVERTISEMENT_PDF, APPLICATION_FORM_PDF, formatClosingDate } from '@/lib/recruitment';
 import { getIntake } from '@/lib/recruitmentServer';
-import { usesLocalFiles } from '@/lib/storage';
 
 export const dynamic = 'force-dynamic';
 
@@ -26,7 +25,7 @@ export default async function RecruitmentPage() {
             {state === 'closed' ? 'Applications are closed.' : `Apply online by ${closingDate}`}
           </p>
           <div className="hero-actions">
-            {state === 'open' && <a className="button" href="#apply">Apply online</a>}
+            {state === 'open' && <Link className="button" href="/recruitment/apply">Apply online</Link>}
             <a className="button button-secondary" href={ADVERTISEMENT_PDF} target="_blank">Advertisement (PDF)</a>
             <a className="button button-secondary" href={APPLICATION_FORM_PDF} target="_blank">Application form (PDF)</a>
           </div>
@@ -101,7 +100,8 @@ export default async function RecruitmentPage() {
           <ol>
             <li>Download the <a href={APPLICATION_FORM_PDF} target="_blank">application form</a>, fill it in completely and sign it.</li>
             <li>Keep scanned copies (PDF) of your CV, certificates, GATE/NET score card and other supporting documents (age proof, awards, experience certificates for SRF) ready.</li>
-            <li>Submit your application <strong>online only</strong>, through the form below, <strong>on or before {closingDate}</strong>, clearly stating the post applied for (SRF or JRF). Applications sent by email or post will not be considered.</li>
+            <li>Choose <strong>Apply online</strong>, verify your email ID with the code we send you, and fill in the form. You can save it and continue later with the same email ID.</li>
+            <li>Submit your application <strong>online only</strong>, <strong>on or before {closingDate}</strong>, clearly stating the post applied for (SRF or JRF). After you submit, the application cannot be changed. Applications sent by email or post will not be considered.</li>
           </ol>
           <h3>General information</h3>
           <ul>
@@ -131,7 +131,12 @@ export default async function RecruitmentPage() {
 
         <section className="section section-raised" id="apply">
           <div className="section-heading"><h2>Online application</h2></div>
-          {state === 'open' && <RecruitmentForm directUpload={usesLocalFiles()} />}
+          {state === 'open' && (
+            <>
+              <p>Verify your email ID to start a new application or continue a saved one.</p>
+              <Link className="button" href="/recruitment/apply">Apply online</Link>
+            </>
+          )}
           {state === 'closed' && <div className="empty-state">Applications for these positions are closed.</div>}
           {state === 'unavailable' && (
             <div className="empty-state">Online applications are not available right now. Please check back soon.</div>

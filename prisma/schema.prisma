@@ -148,3 +148,31 @@ model JobApplication {
   @@index([createdAt])
   @@map("job_applications")
 }
+
+/// The latest code emailed to an applicant. One row per address, which also limits how often codes are sent.
+model ApplicantCode {
+  email        String   @id
+  codeHash     String   @map("code_hash")
+  expiresAt    DateTime @map("expires_at")
+  attempts     Int      @default(0)
+  sentAt       DateTime @map("sent_at")
+  windowStart  DateTime @map("window_start")
+  sentInWindow Int      @default(1) @map("sent_in_window")
+  ipHash       String   @default("") @map("ip_hash")
+
+  @@index([ipHash, sentAt])
+  @@map("applicant_codes")
+}
+
+/// An application that is saved but not submitted. Submitting moves it to JobApplication.
+model ApplicationDraft {
+  email     String   @id
+  uploadId  String   @unique @map("upload_id")
+  details   Json     @default("{}")
+  files     Json     @default("{}")
+  version   Int      @default(0)
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("application_drafts")
+}

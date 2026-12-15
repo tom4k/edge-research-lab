@@ -20,6 +20,22 @@ export const usesLocalFiles = () => !!root();
 /** The private Blob store. There is deliberately no fallback to BLOB_STORE_ID: that store is public. */
 export const getPrivateStoreId = () => process.env.RECRUITMENT_BLOB_STORE_ID || null;
 
+const EXTENSIONS: Record<string, string> = { 'application/pdf': 'pdf', 'image/jpeg': 'jpg', 'image/png': 'png' };
+
+/** Streams a stored document. Its storage address is never exposed. Returns null when it is missing. */
+export async function privateFileResponse(file: { pathname: string; contentType: string }, downloadName: string) {
+  const stored = await readPrivateFile(file.pathname);
+  if (!stored) return null;
+  return new Response(stored.stream, {
+    headers: {
+      'Content-Type': file.contentType,
+      'Content-Disposition': `inline; filename="${downloadName}.${EXTENSIONS[file.contentType] ?? 'bin'}"`,
+      'Cache-Control': 'private, no-store',
+      'X-Content-Type-Options': 'nosniff'
+    }
+  });
+}
+
 /** Whether applicants' documents can be stored. */
 export const isStorageReady = () => usesLocalFiles() || !!getPrivateStoreId();
 
@@ -122,6 +138,17 @@ export async function inspectPrivateFile(pathname: string) {
   } finally {
     await file.close();
   }
+}
+
+/** Removes one document, such as one the applicant replaced. */
+export async function deletePrivateFile(pathname: string) {
+  if (usesLocalFiles()) {
+    const file = privateFile(pathname);
+    if (file) await rm(file, { force: true });
+    return;
+  }
+  const storeId = getPrivateStoreId();
+  if (storeId) await del(pathname, { storeId });
 }
 
 /** Removes every document of one submission. */

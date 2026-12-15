@@ -1,17 +1,11 @@
 import { NextResponse, after } from 'next/server';
 import { randomInt } from 'crypto';
 import { Prisma } from '@prisma/client';
+import { findSubmitted, getApplicantEmail, getFiles, loadApplicantView } from '@/lib/applicant';
 import { prisma } from '@/lib/prisma';
 import { requireAdmin } from '@/lib/requireAdmin';
 import { DOCUMENT_FIELDS, readDetails, validateDetails } from '@/lib/recruitment';
-import {
-  StoredFile,
-  getIntake,
-  getRecruitmentSettings,
-  isUploadId,
-  notifyLab,
-  verifyUpload
-} from '@/lib/recruitmentServer';
+import { getIntake, getRecruitmentSettings, notifyLab } from '@/lib/recruitmentServer';
 import { isStorageReady } from '@/lib/storage';
 
 export const dynamic = 'force-dynamic';
@@ -23,61 +17,63 @@ const createReference = (post: string) =>
 
 const reject = (error: string, status = 400) => NextResponse.json({ error }, { status });
 
-/** Public: submits an application whose documents are already in private storage. */
+/** Submits the signed-in applicant's saved application. From then on it cannot be changed. */
 export async function POST(request: Request) {
-  const { state } = await getIntake();
-  if (state === 'closed') return reject('Applications are closed.', 403);
-  if (state !== 'open') return reject('Online applications are not available right now.', 503);
-
-  const body = await request.json().catch(() => null);
-  if (!body || typeof body !== 'object' || !isUploadId(body.uploadId)) return reject('Invalid application.');
-  if (body.declaration !== true) return reject('Please accept the declaration.');
-
-  const details = readDetails(body);
-  const problem = Object.values(validateDetails(details))[0];
-  if (problem) return reject(problem);
-
   try {
-    // A retry after a lost response returns the first reference instead of a second application.
-    const previous = await prisma.jobApplication.findUnique({ where: { uploadId: body.uploadId }, select: { id: true } });
-    if (previous) return NextResponse.json({ success: true, id: previous.id });
+    const email = await getApplicantEmail(request);
+    if (!email) return reject('Please verify your email address again.', 401);
 
-    const uploads = (body.files && typeof body.files === 'object' ? body.files : {}) as Record<string, unknown>;
-    const submitted = DOCUMENT_FIELDS.filter((field) => field.required || uploads[field.key]);
-    const verified = await Promise.all(
-      submitted.map((field) => verifyUpload(body.uploadId, field, uploads[field.key]))
-    );
-    const files: Record<string, StoredFile> = {};
-    for (const [i, field] of submitted.entries()) {
-      const file = verified[i];
-      if (!file) return reject(`Please upload this document again: ${field.label}.`);
-      files[field.key] = file;
+    // A retry after a lost response returns the first receipt instead of a second application.
+    if (await findSubmitted(email)) return NextResponse.json(await loadApplicantView(email));
+
+    const { state } = await getIntake();
+    if (state === 'closed') return reject('Applications are closed.', 403);
+    if (state !== 'open') return reject('Online applications are not available right now.', 503);
+
+    const body = await request.json().catch(() => null);
+    if (body?.declaration !== true) return reject('Please accept the declaration.');
+
+    const draft = await prisma.applicationDraft.findUnique({ where: { email } });
+    if (!draft || draft.version !== body.version) {
+      return reject('This application was changed in another window. Reload the page to see the latest version.', 409);
     }
+    const details = readDetails({ ...(draft.details as Record<string, unknown>), email });
+    const problem = Object.values(validateDetails(details))[0];
+    if (problem) return reject(problem);
+    const files = getFiles(draft);
+    const missing = DOCUMENT_FIELDS.find((field) => field.required && !files[field.key]);
+    if (missing) return reject(`Please upload this document: ${missing.label}.`);
 
     const { examOther, exam, ...rest } = details;
-    const { id } = await prisma.jobApplication.create({
-      data: {
-        ...rest,
-        id: createReference(details.post),
-        uploadId: body.uploadId,
-        exam: exam === 'Other' ? `Other: ${examOther}` : exam,
-        files: files as unknown as Prisma.InputJsonValue
-      },
-      select: { id: true }
+    const id = createReference(details.post);
+    const submitted = await prisma.$transaction(async (tx) => {
+      // Removing this exact version first means a save or second submit at the same moment cannot also succeed.
+      const { count } = await tx.applicationDraft.deleteMany({
+        where: { email, uploadId: draft.uploadId, version: draft.version }
+      });
+      if (!count) return false;
+      await tx.jobApplication.create({
+        data: {
+          ...rest,
+          id,
+          uploadId: draft.uploadId,
+          exam: exam === 'Other' ? `Other: ${examOther}` : exam,
+          files: files as unknown as Prisma.InputJsonValue
+        }
+      });
+      return true;
     });
+    if (!submitted) return reject('This application is already being submitted. Please reload the page.', 409);
 
     after(() => notifyLab(id, details.post, new URL('/admin', process.env.SITE_URL || request.url).toString()));
-    return NextResponse.json({ success: true, id });
+    return NextResponse.json(await loadApplicantView(email));
   } catch (error) {
-    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
-      return reject('This application is already being submitted. Please try again.', 409);
-    }
-    console.error('Application could not be saved:', error instanceof Error ? error.name : 'unknown error');
-    return reject('Your application could not be saved. Please try again.', 500);
+    console.error('Application could not be submitted:', error instanceof Error ? error.name : 'unknown error');
+    return reject('Your application could not be submitted. Please try again.', 500);
   }
 }
 
-/** Admins only: every application plus the recruitment settings. */
+/** Admins only: every submitted application plus the recruitment settings. */
 export async function GET(request: Request) {
   const { response: denied } = await requireAdmin(request);
   if (denied) return denied;

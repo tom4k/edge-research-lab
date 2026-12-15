@@ -1,16 +1,20 @@
 'use client';
 
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { uploadPresigned } from '@vercel/blob/client';
 import { BusyButton, ProgressBar } from '@/components/Loading';
+import { ApiError, callApplicantApi } from '@/lib/applicantApi';
 import {
   APPLICATION_FORM_PDF,
+  ApplicantView,
   DOCUMENT_FIELDS,
   EXAMS,
   POSTS,
   QUALIFICATIONS,
+  SavedFile,
   checkFile,
   contentTypesFor,
+  findTooLong,
   formatHint,
   readDetails,
   validateDetails
@@ -52,111 +56,177 @@ async function uploadDocument(
   });
 }
 
-export function RecruitmentForm({ directUpload }: { directUpload: boolean }) {
+const formatSize = (bytes: number) =>
+  bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+
+interface Props {
+  draft: Extract<ApplicantView, { state: 'draft' }>;
+  directUpload: boolean;
+  onSignInNeeded: () => void;
+  onSubmitted: (view: ApplicantView) => void;
+}
+
+export function RecruitmentForm({ draft, directUpload, onSignInNeeded, onSubmitted }: Props) {
+  const formRef = useRef<HTMLFormElement>(null);
+  const version = useRef(draft.version);
   // Uploaded documents are remembered, so trying again does not send them twice.
-  const uploadId = useRef<string | null>(null);
   const uploaded = useRef(new Map<string, { file: File; pathname: string }>());
 
-  const [exam, setExam] = useState('');
+  const [saved, setSaved] = useState<Record<string, SavedFile>>(draft.files);
+  const [exam, setExam] = useState(draft.details.exam);
   const [errors, setErrors] = useState<Errors>({});
   const [progress, setProgress] = useState('');
-  const [sent, setSent] = useState(0); // the share of the documents' bytes sent so far
+  const [sent, setSent] = useState<number | null>(null); // the share of the documents' bytes sent so far
   const [failure, setFailure] = useState('');
-  const [receipt, setReceipt] = useState<{ id: string; name: string; post: string } | null>(null);
+  const [notice, setNotice] = useState(draft.saved ? 'Your saved application has been loaded.' : '');
+  const [isDirty, setIsDirty] = useState(false);
+
+  useEffect(() => {
+    if (!isDirty) return;
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [isDirty]);
+
+  const markChanged = () => {
+    setIsDirty(true);
+    setNotice('');
+  };
 
   const readForm = (form: HTMLFormElement) => {
     const data = new FormData(form);
-    const details = readDetails(Object.fromEntries(data));
+    const details = readDetails({ ...Object.fromEntries(data), email: draft.email });
     const files = DOCUMENT_FIELDS.map((field) => {
       const value = data.get(field.key);
       return { field, file: value instanceof File && value.size > 0 ? value : null };
     });
     const found: Errors = { ...validateDetails(details) };
-    for (const { field, file } of files) found[field.key] = checkFile(field, file) ?? undefined;
+    // What stops a save: only text that is too long and documents that cannot be accepted.
+    const blocking: Errors = { ...findTooLong(details) };
+    for (const { field, file } of files) {
+      const problem = file || !saved[field.key] ? checkFile(field, file) : null;
+      found[field.key] = problem ?? undefined;
+      if (file) blocking[field.key] = problem ?? undefined;
+    }
     if (!data.get('declaration')) found.declaration = 'Please accept the declaration.';
-    return { details, files, found };
+    return { details, files, found, blocking };
   };
 
   const handleChange = (e: React.ChangeEvent<HTMLFormElement>) => {
     const name = (e.target as unknown as HTMLInputElement).name;
     const { found } = readForm(e.currentTarget);
     setErrors((prev) => ({ ...prev, [name]: found[name] }));
+    markChanged();
   };
 
-  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    const form = e.currentTarget;
-    const { details, files, found } = readForm(form);
+  /** Shows the problems and moves to the first one. Returns true when there are any. */
+  const showProblems = (found: Errors) => {
     setErrors(found);
-    setFailure('');
+    const firstInvalid = Array.from(formRef.current!.elements).find((el) => found[(el as HTMLInputElement).name]);
+    if (!firstInvalid) return false;
+    setFailure('Please correct the highlighted fields.');
+    (firstInvalid as HTMLElement).focus();
+    return true;
+  };
 
-    const firstInvalid = Array.from(form.elements).find((el) => found[(el as HTMLInputElement).name]);
-    if (firstInvalid) {
-      setFailure('Please correct the highlighted fields.');
-      (firstInvalid as HTMLElement).focus();
-      return;
-    }
-
-    try {
-      uploadId.current ??= crypto.randomUUID();
-      const selected = files.filter((item): item is typeof item & { file: File } => !!item.file);
-      const pathnames: Record<string, string> = {};
-      const totalBytes = selected.reduce((sum, { file }) => sum + file.size, 0);
-      let finishedBytes = 0;
-      setSent(0);
-      for (const [i, { field, file }] of selected.entries()) {
-        setProgress(`Uploading document ${i + 1} of ${selected.length}…`);
-        const previous = uploaded.current.get(field.key);
-        if (previous?.file === file) {
-          pathnames[field.key] = previous.pathname;
-          finishedBytes += file.size;
-          setSent(finishedBytes / totalBytes);
-          continue;
-        }
-        const pathname = await uploadDocument(uploadId.current, field.key, file, directUpload, (bytes) =>
-          setSent((finishedBytes + Math.min(bytes, file.size)) / totalBytes)
-        );
-        finishedBytes += file.size;
-        setSent(finishedBytes / totalBytes);
-        uploaded.current.set(field.key, { file, pathname });
-        pathnames[field.key] = pathname;
-      }
-
-      setProgress('Submitting your application…');
-      const res = await fetch('/api/recruitment/applications', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...details, uploadId: uploadId.current, files: pathnames, declaration: true })
+  const store = async ({ details, files }: ReturnType<typeof readForm>) => {
+    const put = async (documents: Record<string, { pathname: string; name: string }>) => {
+      const result = await callApplicantApi<{ version: number; files: Record<string, SavedFile> }>('draft', 'PUT', {
+        version: version.current,
+        details,
+        files: documents
       });
-      const result = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        // The server may have refused a stored document, so send all of them again next time.
-        uploaded.current.clear();
-        setFailure(result.error || 'Your application could not be submitted. Please try again.');
-        return;
+      version.current = result.version;
+      setSaved(result.files);
+    };
+
+    setProgress('Saving your application…');
+    const selected = files.filter((item): item is typeof item & { file: File } => !!item.file);
+    // What was typed is stored first, so a failed upload never costs the applicant their text.
+    await put(saved);
+    if (!selected.length) return;
+
+    const documents: Record<string, { pathname: string; name: string }> = { ...saved };
+    const totalBytes = selected.reduce((sum, { file }) => sum + file.size, 0);
+    let finishedBytes = 0;
+    for (const [i, { field, file }] of selected.entries()) {
+      setProgress(`Uploading document ${i + 1} of ${selected.length}…`);
+      setSent(finishedBytes / totalBytes);
+      const previous = uploaded.current.get(field.key);
+      let pathname = previous?.file === file ? previous.pathname : null;
+      if (!pathname) {
+        try {
+          pathname = await uploadDocument(draft.uploadId, field.key, file, directUpload, (bytes) =>
+            setSent((finishedBytes + Math.min(bytes, file.size)) / totalBytes)
+          );
+        } catch {
+          throw new Error(`${field.label} could not be uploaded. Check your connection and try again.`);
+        }
+        uploaded.current.set(field.key, { file, pathname });
       }
-      setReceipt({ id: result.id, name: details.name, post: details.post });
-    } catch {
-      setFailure('A document could not be uploaded. Check your connection and try again.');
+      documents[field.key] = { pathname, name: file.name };
+      finishedBytes += file.size;
+    }
+    setSent(null);
+    setProgress('Saving your documents…');
+    try {
+      await put(documents);
+    } catch (err) {
+      // The server may have refused a stored document, so send all of them again next time.
+      if (err instanceof ApiError && err.status === 400) uploaded.current.clear();
+      throw err;
+    }
+    uploaded.current.clear();
+    for (const { field } of selected) (formRef.current!.elements.namedItem(field.key) as HTMLInputElement).value = '';
+  };
+
+  const run = async (action: () => Promise<void>) => {
+    setFailure('');
+    setNotice('');
+    try {
+      await action();
+    } catch (err) {
+      setFailure(err instanceof Error ? err.message : 'Something went wrong. Please try again.');
+      if (err instanceof ApiError && err.status === 401) onSignInNeeded();
     } finally {
       setProgress('');
+      setSent(null);
     }
   };
 
-  if (receipt) {
-    return (
-      <div className="admin-panel" role="status" tabIndex={-1} ref={(el) => el?.focus()}>
-        <h3>Application submitted</h3>
-        <p>
-          Thank you, {receipt.name}. Your application for the post of {receipt.post} has been received.
-        </p>
-        <p>
-          Application ID: <strong>{receipt.id}</strong>
-        </p>
-        <p>Please keep this ID for future reference. Shortlisted candidates will be contacted by email.</p>
-      </div>
-    );
-  }
+  const handleSave = () => {
+    const values = readForm(formRef.current!);
+    setFailure('');
+    if (showProblems(values.blocking)) return;
+    run(async () => {
+      await store(values);
+      setIsDirty(false);
+      setNotice('Saved. You can close this page and continue later with the same email ID. It is not submitted yet.');
+    });
+  };
+
+  const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const values = readForm(e.currentTarget);
+    setFailure('');
+    if (showProblems(values.found)) return;
+    if (!confirm('Submit your application? You cannot change it after this.')) return;
+    run(async () => {
+      await store(values);
+      setProgress('Submitting your application…');
+      const view = await callApplicantApi<ApplicantView>('applications', 'POST', {
+        version: version.current,
+        declaration: true
+      });
+      setIsDirty(false);
+      onSubmitted(view);
+    });
+  };
+
+  const removeSaved = (key: string) => {
+    setSaved(({ [key]: _removed, ...rest }) => rest);
+    markChanged();
+  };
 
   const control = (name: string, required = true) => ({
     id: `apply-${name}`,
@@ -165,6 +235,7 @@ export function RecruitmentForm({ directUpload }: { directUpload: boolean }) {
     'aria-invalid': !!errors[name],
     'aria-describedby': errors[name] ? `apply-${name}-error` : undefined
   });
+  const text = (name: keyof typeof draft.details) => ({ ...control(name), defaultValue: draft.details[name] });
   const error = (name: string) =>
     errors[name] && (
       <span className="field-error" id={`apply-${name}-error`}>
@@ -178,9 +249,9 @@ export function RecruitmentForm({ directUpload }: { directUpload: boolean }) {
   );
 
   return (
-    <form className="recruitment-form" noValidate onSubmit={handleSubmit} onChange={handleChange}>
+    <form className="recruitment-form" ref={formRef} noValidate onSubmit={handleSubmit} onChange={handleChange}>
       <p>
-        Fields marked <span className="field-required">*</span> are mandatory.
+        Fields marked <span className="field-required">*</span> are mandatory before you submit. You can save at any time.
       </p>
 
       <fieldset disabled={!!progress}>
@@ -188,22 +259,22 @@ export function RecruitmentForm({ directUpload }: { directUpload: boolean }) {
         <div className="admin-form">
           <div className="field span-2">
             {label('name', 'Full name')}
-            <input className="input" autoComplete="name" placeholder="As in certificates" {...control('name')} />
+            <input className="input" autoComplete="name" placeholder="As in certificates" {...text('name')} />
             {error('name')}
           </div>
           <div className="field">
-            {label('email', 'Email ID')}
-            <input className="input" type="email" autoComplete="email" {...control('email')} />
-            {error('email')}
+            <label htmlFor="apply-email">Email ID</label>
+            <input className="input" id="apply-email" type="email" value={draft.email} readOnly />
+            <small>Verified. This cannot be changed.</small>
           </div>
           <div className="field">
             {label('phone', 'Phone number')}
-            <input className="input" type="tel" autoComplete="tel" placeholder="10-digit mobile number" {...control('phone')} />
+            <input className="input" type="tel" autoComplete="tel" placeholder="10-digit mobile number" {...text('phone')} />
             {error('phone')}
           </div>
           <div className="field">
             {label('post', 'Post applied for')}
-            <select className="select" defaultValue="" {...control('post')}>
+            <select className="select" {...text('post')}>
               <option value="">Select</option>
               {POSTS.map((post) => <option key={post}>{post}</option>)}
             </select>
@@ -217,7 +288,7 @@ export function RecruitmentForm({ directUpload }: { directUpload: boolean }) {
         <div className="admin-form">
           <div className="field">
             {label('qualification', 'Highest educational qualification')}
-            <select className="select" defaultValue="" {...control('qualification')}>
+            <select className="select" {...text('qualification')}>
               <option value="">Select</option>
               {QUALIFICATIONS.map((q) => <option key={q}>{q}</option>)}
             </select>
@@ -225,12 +296,12 @@ export function RecruitmentForm({ directUpload }: { directUpload: boolean }) {
           </div>
           <div className="field">
             {label('branch', 'Branch / discipline')}
-            <input className="input" placeholder="e.g. Computer Science and Engineering" {...control('branch')} />
+            <input className="input" placeholder="e.g. Computer Science and Engineering" {...text('branch')} />
             {error('branch')}
           </div>
           <div className="field">
             {label('marks', '% of marks / CGPA (out of 10)')}
-            <input className="input" placeholder="e.g. 78% or 8.2 CGPA" {...control('marks')} />
+            <input className="input" placeholder="e.g. 78% or 8.2 CGPA" {...text('marks')} />
             <small>Minimum 65% or 7.0 CGPA in the qualifying degree</small>
             {error('marks')}
           </div>
@@ -245,13 +316,13 @@ export function RecruitmentForm({ directUpload }: { directUpload: boolean }) {
           {exam === 'Other' && (
             <div className="field">
               {label('examOther', 'Name of the other exam')}
-              <input className="input" placeholder="e.g. DRDO / ISRO / IIT national-level exam" {...control('examOther')} />
+              <input className="input" placeholder="e.g. DRDO / ISRO / IIT national-level exam" {...text('examOther')} />
               {error('examOther')}
             </div>
           )}
           <div className="field">
             {label('examDetails', 'Exam year, score / rank')}
-            <input className="input" placeholder="e.g. GATE 2026, Score 612, AIR 1450" {...control('examDetails')} />
+            <input className="input" placeholder="e.g. GATE 2026, Score 612, AIR 1450" {...text('examDetails')} />
             {error('examDetails')}
           </div>
         </div>
@@ -263,6 +334,15 @@ export function RecruitmentForm({ directUpload }: { directUpload: boolean }) {
           {DOCUMENT_FIELDS.map((field) => (
             <div className="field" key={field.key}>
               {label(field.key, field.label, field.required)}
+              {saved[field.key] && (
+                <span className="saved-document">
+                  <span>✓ {saved[field.key].name} ({formatSize(saved[field.key].size)})</span>
+                  <a className="link" href={`/api/recruitment/draft/files/${field.key}`} target="_blank">Open</a>
+                  {!field.required && (
+                    <button className="text-button" type="button" onClick={() => removeSaved(field.key)}>Remove</button>
+                  )}
+                </span>
+              )}
               <input
                 className="input"
                 type="file"
@@ -270,6 +350,7 @@ export function RecruitmentForm({ directUpload }: { directUpload: boolean }) {
                 {...control(field.key, field.required)}
               />
               <small>
+                {saved[field.key] && 'Choose a file only to replace it · '}
                 {formatHint(field)}
                 {field.key === 'application_form' && (
                   <>
@@ -303,12 +384,15 @@ export function RecruitmentForm({ directUpload }: { directUpload: boolean }) {
       </fieldset>
 
       <div className="hero-actions">
+        <button className="button button-secondary" type="button" disabled={!!progress} onClick={handleSave}>
+          Save and continue later
+        </button>
         <BusyButton type="submit" busy={!!progress} busyLabel="Please wait…">
           Submit application
         </BusyButton>
-        <span role="status">{progress}</span>
-        {progress && <ProgressBar value={sent} label="Documents uploaded" />}
-        {progress && <small>Keep this page open until you see your application ID.</small>}
+        <span role="status">{progress || notice}</span>
+        {sent !== null && <ProgressBar value={sent} label="Documents uploaded" />}
+        {progress && <small>Keep this page open until this finishes.</small>}
         {failure && <span className="field-error" role="alert">{failure}</span>}
       </div>
     </form>

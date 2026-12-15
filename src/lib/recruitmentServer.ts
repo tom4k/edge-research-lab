@@ -1,4 +1,5 @@
 import { prisma } from './prisma';
+import { isMailConfigured } from './mailer';
 import { inspectPrivateFile, isStorageReady } from './storage';
 import {
   DEFAULT_CLOSES_ON,
@@ -14,6 +15,7 @@ export interface StoredFile {
   pathname: string;
   contentType: string;
   size: number;
+  name?: string; // the applicant's own file name
 }
 
 export async function getRecruitmentSettings(): Promise<RecruitmentSettings> {
@@ -38,7 +40,7 @@ export async function getIntake(): Promise<{ state: IntakeState; settings: Recru
     if (!settings.acceptingApplications || isPastClosingDate(settings.closesOn)) {
       return { state: 'closed', settings };
     }
-    return { state: pages.recruitment && isStorageReady() ? 'open' : 'unavailable', settings };
+    return { state: pages.recruitment && isStorageReady() && isMailConfigured() ? 'open' : 'unavailable', settings };
   } catch (error) {
     console.error('Recruitment settings could not be read:', error);
     return {
