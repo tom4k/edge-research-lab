@@ -1,57 +1,102 @@
 'use client';
 
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useAuth } from '@/context/AuthContext';
 import { useData } from '@/context/DataContext';
 import { useToast } from '@/context/ToastContext';
+import { AdminIcon } from '@/components/AdminIcon';
+import { AdminModal } from '@/components/AdminModal';
+import { AdminHeading, AdminNavGroup, AdminShell, useSection } from '@/components/AdminShell';
 import { THEME_ICONS, iconFor } from '@/components/Brand';
-import { PageVisibilityMap, UserRole } from '@/lib/types';
+import { Avatar, COLLECTIONS, Collection, CollectionTable } from '@/components/CollectionTable';
+import { AdminUser, PageVisibilityMap, Person, UserRole } from '@/lib/types';
 import { ROLE_LABELS } from '@/lib/roles';
 import { visiblePeople } from '@/lib/people';
-import { DEFAULT_THEME } from '@/lib/theme';
-import { seedData } from '@/lib/seedData';
-import { BusyButton, PulseLoader, Spinner } from '@/components/Loading';
+import { DEFAULT_THEME, ThemeMode } from '@/lib/theme';
+import { BusyButton, PulseLoader } from '@/components/Loading';
 import { PersonImageUploadField } from '@/components/PersonImageUploadField';
 import { AccountRoleFields } from '@/components/AccountRoleFields';
 import { DesignationFields, GalleryFields, PatentFields, ProjectFields, readItemForm } from '@/components/ItemFields';
 import { MemberDashboard } from '@/components/MemberDashboard';
+import { CuratePapers, ReorderPeople } from '@/components/PeopleDialogs';
 import { RecruitmentAdmin } from '@/components/RecruitmentAdmin';
-import { getUniqueLabPublications, formatLinkedInUrl } from '@/lib/publicationUtils';
+import { getUniqueLabPublications } from '@/lib/publicationUtils';
+
+const NAV: AdminNavGroup<string>[] = [
+  { items: [{ key: 'dashboard', label: 'Dashboard', icon: 'dashboard' }, { key: 'recruitment', label: 'Recruitment', icon: 'recruitment' }] },
+  {
+    label: 'Content',
+    items: [
+      { key: 'people', label: 'People', icon: 'people' },
+      { key: 'publications', label: 'Publications', icon: 'publications' },
+      { key: 'projects', label: 'Projects', icon: 'projects' },
+      { key: 'patents', label: 'Patents', icon: 'patents' },
+      { key: 'news', label: 'News', icon: 'news' },
+      { key: 'gallery', label: 'Gallery', icon: 'gallery' },
+      { key: 'research', label: 'Research Areas', icon: 'research' }
+    ]
+  },
+  {
+    label: 'Website',
+    items: [
+      { key: 'pages', label: 'Page Activation', icon: 'pages' },
+      { key: 'theme', label: 'Website Theme', icon: 'theme' },
+      { key: 'settings', label: 'Site Settings', icon: 'settings' },
+      { key: 'data', label: 'Import / Export', icon: 'data' },
+      { key: 'users', label: 'User Management', icon: 'users' }
+    ]
+  }
+];
+const SECTIONS = NAV.flatMap((group) => group.items.map((item) => item.key));
+const SUPER_ADMIN_ONLY = ['users'];
+
+const THEMES: { mode: ThemeMode; title: string; text: string }[] = [
+  { mode: 'light', title: 'Light Mode', text: 'Navy text on a light background.' },
+  { mode: 'dark', title: 'Dark Mode', text: 'White text on deep navy.' }
+];
+
+const PAGES: (keyof PageVisibilityMap)[] = ['research', 'people', 'publications', 'patents', 'gallery', 'projects', 'news', 'recruitment', 'contact'];
+const pageName = (key: string) => (key === 'news' ? 'News section on the home page' : `${key[0].toUpperCase()}${key.slice(1)} page`);
 
 export default function AdminPage() {
   const { user, isAuthenticated, isCheckingSession, isSuperAdmin, login, logout, usersList, isLoadingUsers, addAdminUser, updateAdminUser, removeAdminUser } = useAuth();
-  const { data, isSaving, updateSettings, togglePageActive, addItem, updateItem, deleteItem, moveItem, reorderItems, setPersonPublications, importJSON, exportJSON, resetDemoData, reloadContent } = useData();
+  const { data, isSaving, updateSettings, togglePageActive, addItem, updateItem, setPersonPublications, importJSON, exportJSON, resetDemoData, reloadContent } = useData();
   const { toast } = useToast();
 
   const [usernameInput, setUsernameInput] = useState('');
   const [passwordInput, setPasswordInput] = useState('');
 
-  const [adminSection, setAdminSection] = useState<'dashboard' | 'pages' | 'users' | 'theme' | 'settings' | 'research' | 'people' | 'publications' | 'patents' | 'gallery' | 'projects' | 'news' | 'recruitment' | 'data'>('dashboard');
+  const [wantedSection, openSection] = useSection(SECTIONS, 'dashboard');
+  const adminSection = SUPER_ADMIN_ONLY.includes(wantedSection) && !isSuperAdmin ? 'dashboard' : wantedSection;
 
   // Modal State for CRUD
-  const [editingItem, setEditingItem] = useState<{ collection: string; id?: string; data?: any } | null>(null);
-  const [editingUser, setEditingUser] = useState<any>(null);
-  const [curatingPerson, setCuratingPerson] = useState<any>(null);
+  const [editingItem, setEditingItem] = useState<{ collection: Collection; id?: string; data?: any } | null>(null);
+  const [editingUser, setEditingUser] = useState<AdminUser | null>(null);
+  const [curatingPerson, setCuratingPerson] = useState<Person | null>(null);
   const [syncingPersonId, setSyncingPersonId] = useState<string | null>(null);
   const [isReorderingPeople, setIsReorderingPeople] = useState(false);
   // The account action under way: 'login', 'logout', 'create', 'update', or the ID of a user being removed.
   const [accountBusy, setAccountBusy] = useState<string | null>(null);
   const [isPhotoUploading, setIsPhotoUploading] = useState(false);
-  const [draggedPersonIndex, setDraggedPersonIndex] = useState<number | null>(null);
 
-  // Table Filter & Search States
-  const [tableSearch, setTableSearch] = useState('');
-  const [groupFilter, setGroupFilter] = useState('All');
-  const [relevanceFilter, setRelevanceFilter] = useState('All');
-  const [patentStatusFilter, setPatentStatusFilter] = useState('All');
-  
+  const [userSearch, setUserSearch] = useState('');
+
   // Modal State for Adding User (Super Admin)
   const [addingAccount, setAddingAccount] = useState<'admin' | 'member' | null>(null);
   const [newUsername, setNewUsername] = useState('');
   const [newName, setNewName] = useState('');
   const [newEmail, setNewEmail] = useState('');
   const [newPassword, setNewPassword] = useState('');
+
+  // The Back button can change the section while a dialog is open.
+  useEffect(() => {
+    setEditingItem(null);
+    setEditingUser(null);
+    setCuratingPerson(null);
+    setIsReorderingPeople(false);
+    setAddingAccount(null);
+  }, [adminSection]);
 
   const withAccountBusy = async <T,>(key: string, action: () => Promise<T>) => {
     setAccountBusy(key);
@@ -66,7 +111,7 @@ export default function AdminPage() {
   const latestSetPersonPublications = useRef(setPersonPublications);
   latestSetPersonPublications.current = setPersonPublications;
 
-  const handleSyncPublications = async (personId: string, scholarUrl: string, personName: string) => {
+  const handleSyncPublications = async ({ id: personId, scholarUrl, name: personName }: Person) => {
     if (!scholarUrl) {
       toast('Please provide a Google Scholar profile URL for ' + personName);
       return;
@@ -143,6 +188,9 @@ export default function AdminPage() {
                 className="input"
                 id="admin-user"
                 autoComplete="username"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
                 required
                 value={usernameInput}
                 onChange={(e) => setUsernameInput(e.target.value)}
@@ -174,7 +222,7 @@ export default function AdminPage() {
 
   if (user.role === 'member') return <MemberDashboard />;
 
-  const activePages = data.settings.activePages || {
+  const activePages: PageVisibilityMap = data.settings.activePages || {
     research: true,
     people: true,
     publications: true,
@@ -182,366 +230,202 @@ export default function AdminPage() {
     news: true,
     contact: true
   };
+  const themeMode = data.settings.themeMode || DEFAULT_THEME;
+  const collection = adminSection in COLLECTIONS ? (adminSection as Collection) : null;
+  const groups = NAV.map((group) => ({ ...group, items: group.items.filter((item) => isSuperAdmin || !SUPER_ADMIN_ONLY.includes(item.key)) }));
+
+  const counts = [
+    { key: 'people', label: 'People', count: visiblePeople(data.people).length },
+    { key: 'publications', label: 'Distinct lab publications', count: getUniqueLabPublications(data.publications || []).length },
+    { key: 'projects', label: 'Projects', count: data.projects.length },
+    { key: 'patents', label: 'Patents', count: (data.patents || []).length },
+    { key: 'gallery', label: 'Gallery photos', count: (data.gallery || []).length }
+  ];
+
+  const userQuery = userSearch.toLowerCase().trim();
+  const filteredUsers = usersList.filter(
+    (u) => !userQuery || `${u.name} ${u.username} ${u.email} ${u.role}`.toLowerCase().includes(userQuery)
+  );
+
+  const removeUser = (u: AdminUser) => {
+    const person = data.people.find((p) => p.id === u.personId);
+    const question = person
+      ? `Remove the login of ${u.name}? They can no longer sign in, and ${person.name} is hidden from the People page. Their papers, projects, patents and photos stay on the website.`
+      : `Remove the login of ${u.name}? They can no longer sign in.`;
+    if (!confirm(question)) return;
+    withAccountBusy(u.id, async () => {
+      if (await removeAdminUser(u.id)) await reloadContent();
+    });
+  };
 
   return (
-    <div className="page admin-shell">
-      <aside className="admin-sidebar">
-        <Link href="/" style={{ textDecoration: 'none', display: 'block', marginBottom: '16px' }} title="Visit Website">
-          <img src="/brand/word-reverse.svg" alt="PULSE" style={{ width: '150px', display: 'block' }} />
-        </Link>
-        <div className="admin-user-profile">
-          <strong>{user.name}</strong>
-          <span className={`role-badge ${user.role}`}>
-            {ROLE_LABELS[user.role]}
-          </span>
-        </div>
-
-        <nav className="admin-nav">
-          <button className={adminSection === 'dashboard' ? 'active' : ''} onClick={() => setAdminSection('dashboard')}>
-            Dashboard
-          </button>
-          <button className={adminSection === 'pages' ? 'active' : ''} onClick={() => setAdminSection('pages')}>
-            Page Activation
-          </button>
-          {isSuperAdmin && (
-            <button className={adminSection === 'users' ? 'active' : ''} onClick={() => setAdminSection('users')}>
-              User Management
-            </button>
-          )}
-          <button className={adminSection === 'theme' ? 'active' : ''} onClick={() => setAdminSection('theme')}>
-            Website Theme
-          </button>
-          <button className={adminSection === 'settings' ? 'active' : ''} onClick={() => setAdminSection('settings')}>
-            Site Settings
-          </button>
-          <button className={adminSection === 'research' ? 'active' : ''} onClick={() => setAdminSection('research')}>
-            Research Areas
-          </button>
-          <button className={adminSection === 'people' ? 'active' : ''} onClick={() => setAdminSection('people')}>
-            People
-          </button>
-          <button className={adminSection === 'publications' ? 'active' : ''} onClick={() => setAdminSection('publications')}>
-            Publications
-          </button>
-          <button className={adminSection === 'patents' ? 'active' : ''} onClick={() => setAdminSection('patents')}>
-            Patents
-          </button>
-          <button className={adminSection === 'gallery' ? 'active' : ''} onClick={() => setAdminSection('gallery')}>
-            Gallery
-          </button>
-          <button className={adminSection === 'projects' ? 'active' : ''} onClick={() => setAdminSection('projects')}>
-            Projects
-          </button>
-          <button className={adminSection === 'news' ? 'active' : ''} onClick={() => setAdminSection('news')}>
-            News & Announcements
-          </button>
-          <button className={adminSection === 'recruitment' ? 'active' : ''} onClick={() => setAdminSection('recruitment')}>
-            Recruitment
-          </button>
-          <button className={adminSection === 'data' ? 'active' : ''} onClick={() => setAdminSection('data')}>
-            Import / Export
-          </button>
-          <BusyButton
-            id="admin-logout"
-            className=""
-            busy={accountBusy === 'logout'}
-            busyLabel="Signing out…"
-            onClick={() => withAccountBusy('logout', logout)}
-            style={{ marginTop: '16px', color: 'var(--danger)' }}
-          >
-            Sign out
-          </BusyButton>
-        </nav>
-      </aside>
-
-      <section className="admin-content">
-        {/* DASHBOARD SECTION */}
+    <>
+      <AdminShell
+        user={user}
+        groups={groups}
+        section={adminSection}
+        onSelect={openSection}
+        isSigningOut={accountBusy === 'logout'}
+        onSignOut={() => withAccountBusy('logout', logout)}
+      >
         {adminSection === 'dashboard' && (
-          <div>
-            <div className="admin-topbar">
-              <div>
-                <span className="eyebrow">Overview</span>
-                <h1>Dashboard</h1>
-              </div>
+          <>
+            <AdminHeading eyebrow="Overview" title="Dashboard">
               <Link className="button button-outline" href="/">
-                View website
+                <AdminIcon name="website" /> View website
               </Link>
-            </div>
+            </AdminHeading>
             <div className="stats-grid">
-              <div className="stat-card">
-                <strong>{visiblePeople(data.people).length}</strong>
-                <span>People</span>
-              </div>
-              <div className="stat-card">
-                <strong>{getUniqueLabPublications(data.publications || []).length}</strong>
-                <span>Distinct Lab Publications</span>
-              </div>
-              <div className="stat-card">
-                <strong>{(data.patents || []).length}</strong>
-                <span>Patents</span>
-              </div>
-              <div className="stat-card">
-                <strong>{(data.gallery || []).length}</strong>
-                <span>Gallery Photos</span>
-              </div>
-              <div className="stat-card">
-                <strong>{data.projects.length}</strong>
-                <span>Projects</span>
-              </div>
-            </div>
-            <div className="admin-panel" style={{ marginTop: '24px' }}>
-              <h2>Content & Page Management</h2>
-              <p>
-                Manage lab information, page activation states, users, publications, and research themes. All changes take effect immediately on the live Next.js website.
-              </p>
-            </div>
-          </div>
-        )}
-
-        {/* PAGE ACTIVATION SECTION */}
-        {adminSection === 'pages' && (
-          <div>
-            <div className="admin-topbar">
-              <div>
-                <span className="eyebrow">Console</span>
-                <h1>Page Activation Control</h1>
-              </div>
-            </div>
-            <div className="admin-panel">
-              <p style={{ marginBottom: '20px' }}>
-                Toggle pages on or off. Deactivated pages will hide from the header & footer navigation and display an offline guard notice if visited directly.
-              </p>
-
-              {(['research', 'people', 'publications', 'patents', 'gallery', 'projects', 'news', 'recruitment', 'contact'] as (keyof PageVisibilityMap)[]).map((key) => (
-                <div key={key} className="page-toggle-row">
-                  <div className="page-toggle-info">
-                    <strong>{key === 'news' ? 'News section on the home page' : `${key} Page`}</strong>
-                    <span>Status: {activePages[key] ? 'Active (Visible on public site)' : key === 'news' ? 'Inactive (Hidden)' : 'Inactive (Hidden & Guarded)'}</span>
-                  </div>
-                  <label className="switch">
-                    <input
-                      type="checkbox"
-                      checked={!!activePages[key]}
-                      onChange={() => togglePageActive(key)}
-                    />
-                    <span className="slider" />
-                  </label>
-                </div>
+              {counts.map(({ key, label, count }) => (
+                <button key={key} className="stat-card" onClick={() => openSection(key)}>
+                  <strong>{count}</strong>
+                  <span>{label}</span>
+                </button>
               ))}
             </div>
-          </div>
-        )}
-
-        {/* USER MANAGEMENT SECTION (SUPER ADMIN ONLY) */}
-        {adminSection === 'users' && isSuperAdmin && (
-          <div>
-            <div className="admin-topbar">
-              <div>
-                <span className="eyebrow">JWT Credentials</span>
-                <h1>User Management</h1>
-              </div>
-              <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
-                <button className="button button-outline" onClick={() => setAddingAccount('admin')}>
-                  + Add Admin
-                </button>
-                <button className="button" onClick={() => setAddingAccount('member')}>
-                  + Add Member
-                </button>
-              </div>
+            <h2 className="admin-subheading">Quick actions</h2>
+            <div className="quick-actions">
+              <button onClick={() => openSection('recruitment')}><AdminIcon name="recruitment" /> Review applications</button>
+              <button onClick={() => openSection('news')}><AdminIcon name="news" /> Post news</button>
+              <button onClick={() => openSection('gallery')}><AdminIcon name="gallery" /> Add photos</button>
+              <button onClick={() => openSection('pages')}><AdminIcon name="pages" /> Turn pages on or off</button>
             </div>
-
-            {(() => {
-              const q = tableSearch.toLowerCase().trim();
-              const filteredUsers = usersList.filter(
-                (u) => !q || `${u.name} ${u.username} ${u.email} ${u.role}`.toLowerCase().includes(q)
-              );
-
-              return (
-                <div className="admin-table-wrapper">
-                  <div className="admin-filter-bar">
-                    <input
-                      className="input"
-                      type="search"
-                      placeholder="Search users by name, username, or email..."
-                      value={tableSearch}
-                      onChange={(e) => setTableSearch(e.target.value)}
-                      style={{ maxWidth: '360px' }}
-                    />
-                    <span style={{ fontSize: '0.86rem', color: 'var(--muted)', fontWeight: 600 }}>
-                      {!isLoadingUsers && `Showing ${filteredUsers.length} of ${usersList.length} accounts`}
-                    </span>
-                  </div>
-
-                  {isLoadingUsers ? (
-                    <PulseLoader label="Loading accounts…" />
-                  ) : filteredUsers.length > 0 ? (
-                    <table className="admin-table">
-                      <thead>
-                        <tr>
-                          <th>User Profile</th>
-                          <th>Email Address</th>
-                          <th>Role Permission</th>
-                          <th>Actions</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {filteredUsers.map((u) => {
-                          const userInitials = u.name.split(/\s+/).slice(0, 2).map((x) => x[0]).join('').toUpperCase() || 'AD';
-                          return (
-                            <tr key={u.id}>
-                              <td>
-                                <div className="table-user-cell">
-                                  <div className="table-user-avatar">{userInitials}</div>
-                                  <div>
-                                    <strong style={{ fontSize: '0.95rem', display: 'block' }}>{u.name}</strong>
-                                    <small style={{ color: 'var(--muted)' }}>@{u.username}</small>
-                                  </div>
-                                </div>
-                              </td>
-                              <td style={{ color: 'var(--muted)', fontWeight: 500 }}>{u.email}</td>
-                              <td>
-                                <span className={`role-badge ${u.role}`}>
-                                  {u.role === 'superadmin' ? '🛡️' : u.role === 'member' ? '🎓' : '👤'} {ROLE_LABELS[u.role]}
-                                </span>
-                                {u.role === 'member' && (
-                                  <small style={{ display: 'block', marginTop: '4px', color: u.personId || u.canCreateProfile ? 'var(--muted)' : 'var(--danger)' }}>
-                                    {u.personId ? `Profile: ${data.people.find((p) => p.id === u.personId)?.name ?? 'reload to see it'}` : u.canCreateProfile ? 'Has not created a profile yet' : 'No profile, so no access'}
-                                  </small>
-                                )}
-                              </td>
-                              <td>
-                                <div className="row-actions">
-                                  <button onClick={() => setEditingUser(u)}>
-                                    ✏️ Edit
-                                  </button>
-                                  {u.id !== user.id && (
-                                    <BusyButton
-                                      className="button-danger"
-                                      busy={accountBusy === u.id}
-                                      busyLabel="Removing…"
-                                      disabled={!!accountBusy}
-                                      onClick={() => {
-                                        const person = data.people.find((p) => p.id === u.personId);
-                                        const question = person
-                                          ? `Remove the login of ${u.name}? They can no longer sign in, and ${person.name} is hidden from the People page. Their papers, projects, patents and photos stay on the website.`
-                                          : `Remove the login of ${u.name}? They can no longer sign in.`;
-                                        if (confirm(question)) {
-                                          withAccountBusy(u.id, async () => {
-                                            if (await removeAdminUser(u.id)) await reloadContent();
-                                          });
-                                        }
-                                      }}
-                                    >
-                                      🗑️ Remove
-                                    </BusyButton>
-                                  )}
-                                </div>
-                              </td>
-                            </tr>
-                          );
-                        })}
-                      </tbody>
-                    </table>
-                  ) : (
-                    <div className="empty-state" style={{ padding: '3rem 1rem' }}>
-                      No users match "{tableSearch}".
-                    </div>
-                  )}
-                </div>
-              );
-            })()}
-          </div>
+            <p className="note">Changes show on the website as soon as they are saved.</p>
+          </>
         )}
 
-        {/* WEBSITE THEME & MODE SELECTION */}
+        {adminSection === 'pages' && (
+          <>
+            <AdminHeading eyebrow="Website" title="Page Activation" />
+            <p className="admin-intro">
+              A page that is off disappears from the header and footer menus, and shows a notice to anyone who opens it directly.
+            </p>
+            {PAGES.map((key) => (
+              <div key={key} className="page-toggle-row">
+                <div className="page-toggle-info">
+                  <strong id={`page-${key}`}>{pageName(key)}</strong>
+                  <span>{activePages[key] ? 'On, visible to everyone' : 'Off, hidden'}</span>
+                </div>
+                <label className="switch">
+                  <input type="checkbox" role="switch" aria-labelledby={`page-${key}`} checked={!!activePages[key]} onChange={() => togglePageActive(key)} />
+                  <span className="slider" />
+                </label>
+              </div>
+            ))}
+          </>
+        )}
+
+        {adminSection === 'users' && (
+          <>
+            <AdminHeading eyebrow="Accounts" title="User Management">
+              <button className="button button-outline" onClick={() => setAddingAccount('admin')}>
+                <AdminIcon name="add" /> Add Admin
+              </button>
+              <button className="button" onClick={() => setAddingAccount('member')}>
+                <AdminIcon name="add" /> Add Member
+              </button>
+            </AdminHeading>
+
+            <div className="admin-table-wrapper">
+              <div className="admin-filter-bar" role="search">
+                <input
+                  className="input"
+                  type="search"
+                  aria-label="Search accounts"
+                  placeholder="Search"
+                  value={userSearch}
+                  onChange={(e) => setUserSearch(e.target.value)}
+                />
+                <span className="admin-filter-count" role="status">
+                  {!isLoadingUsers && `${filteredUsers.length} of ${usersList.length} accounts`}
+                </span>
+              </div>
+
+              {isLoadingUsers ? (
+                <PulseLoader label="Loading accounts…" />
+              ) : filteredUsers.length > 0 ? (
+                <table className="admin-table">
+                  <thead>
+                    <tr>
+                      <th>Account</th>
+                      <th>Email</th>
+                      <th>Role</th>
+                      <th>Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {filteredUsers.map((u) => (
+                      <tr key={u.id}>
+                        <td>
+                          <div className="table-user-cell">
+                            <Avatar name={u.name} />
+                            <div>
+                              <strong>{u.name}</strong>
+                              <small>@{u.username}</small>
+                            </div>
+                          </div>
+                        </td>
+                        <td className="quiet-cell">{u.email}</td>
+                        <td>
+                          <span className={`role-badge ${u.role}`}>{ROLE_LABELS[u.role]}</span>
+                          {u.role === 'member' && (
+                            <small className={`profile-note ${u.personId || u.canCreateProfile ? '' : 'field-error'}`}>
+                              {u.personId ? `Profile: ${data.people.find((p) => p.id === u.personId)?.name ?? 'reload to see it'}` : u.canCreateProfile ? 'Has not created a profile yet' : 'No profile, so no access'}
+                            </small>
+                          )}
+                        </td>
+                        <td className="actions-cell">
+                          <div className="row-actions">
+                            <button aria-label={`Edit ${u.name}`} onClick={() => setEditingUser(u)}>
+                              <AdminIcon name="edit" size={16} /> Edit
+                            </button>
+                            {u.id !== user.id && (
+                              <BusyButton
+                                className="button-danger"
+                                busy={accountBusy === u.id}
+                                busyLabel="Removing…"
+                                disabled={!!accountBusy}
+                                aria-label={`Remove ${u.name}`}
+                                onClick={() => removeUser(u)}
+                              >
+                                <AdminIcon name="delete" size={16} /> Remove
+                              </BusyButton>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              ) : (
+                <div className="empty-state">No users match “{userSearch}”.</div>
+              )}
+            </div>
+          </>
+        )}
+
         {adminSection === 'theme' && (
-          <div>
-            <div className="admin-topbar">
-              <div>
-                <span className="eyebrow">Design & Appearance</span>
-                <h1>Appearance</h1>
-              </div>
+          <>
+            <AdminHeading eyebrow="Website" title="Website Theme" />
+            <p className="admin-intro">
+              Choose the theme visitors see first. They can switch it for themselves with the button in the site header.
+            </p>
+            <div className="theme-choices" role="group" aria-label="Theme">
+              {THEMES.map(({ mode, title, text }) => (
+                <button key={mode} className="theme-choice" aria-pressed={themeMode === mode} onClick={() => themeMode !== mode && updateSettings({ themeMode: mode })}>
+                  <span className={`theme-sample ${mode}`} aria-hidden="true"><i /><i /><i /></span>
+                  <strong>{title}</strong>
+                  <span>{text}</span>
+                  <span className={`tag ${themeMode === mode ? 'tag-success' : ''}`}>{themeMode === mode ? '✓ In use' : 'Use this theme'}</span>
+                </button>
+              ))}
             </div>
-            <div className="admin-panel">
-              {/* Theme Mode Toggle (Dark / Light) */}
-              <div>
-                <h3 style={{ margin: '0 0 8px 0', fontSize: '1.2rem' }}>Appearance Mode</h3>
-                <p style={{ margin: '0 0 20px 0', color: 'var(--muted)', fontSize: '0.95rem' }}>
-                  Choose the theme visitors see first. They can switch it for themselves with the button in the site header.
-                </p>
-
-                <div className="grid grid-2" style={{ maxWidth: '680px' }}>
-                  <div
-                    className="card"
-                    style={{
-                      cursor: 'pointer',
-                      borderColor: (data.settings.themeMode || DEFAULT_THEME) === 'light' ? 'var(--primary)' : 'var(--line)',
-                      borderWidth: (data.settings.themeMode || DEFAULT_THEME) === 'light' ? '2px' : '1px',
-                      background: (data.settings.themeMode || DEFAULT_THEME) === 'light' ? 'color-mix(in srgb, var(--primary) 10%, var(--surface))' : 'var(--surface)'
-                    }}
-                    onClick={() => updateSettings({ themeMode: 'light' })}
-                  >
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
-                      <strong style={{ fontSize: '1.05rem' }}>Light Mode</strong>
-                      {(data.settings.themeMode || DEFAULT_THEME) === 'light' && (
-                        <span className="tag" style={{ background: 'var(--primary)', color: 'white' }}>Active</span>
-                      )}
-                    </div>
-                    <p style={{ fontSize: '0.88rem', color: 'var(--muted)', marginBottom: '14px' }}>
-                      Navy text on a light background.
-                    </p>
-                    <button
-                      type="button"
-                      className={`button button-small ${(data.settings.themeMode || DEFAULT_THEME) === 'light' ? 'button-secondary' : 'button-outline'}`}
-                      disabled={(data.settings.themeMode || DEFAULT_THEME) === 'light'}
-                    >
-                      {(data.settings.themeMode || DEFAULT_THEME) === 'light' ? 'Currently Applied' : 'Set as Active'}
-                    </button>
-                  </div>
-
-                  <div
-                    className="card"
-                    style={{
-                      cursor: 'pointer',
-                      borderColor: (data.settings.themeMode || DEFAULT_THEME) === 'dark' ? 'var(--primary)' : 'var(--line)',
-                      borderWidth: (data.settings.themeMode || DEFAULT_THEME) === 'dark' ? '2px' : '1px',
-                      background: (data.settings.themeMode || DEFAULT_THEME) === 'dark' ? 'color-mix(in srgb, var(--primary) 10%, var(--surface))' : 'var(--surface)'
-                    }}
-                    onClick={() => updateSettings({ themeMode: 'dark' })}
-                  >
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
-                      <strong style={{ fontSize: '1.05rem' }}>Dark Mode</strong>
-                      {(data.settings.themeMode || DEFAULT_THEME) === 'dark' && (
-                        <span className="tag" style={{ background: 'var(--primary)', color: 'white' }}>Active</span>
-                      )}
-                    </div>
-                    <p style={{ fontSize: '0.88rem', color: 'var(--muted)', marginBottom: '14px' }}>
-                      White text on deep navy.
-                    </p>
-                    <button
-                      type="button"
-                      className={`button button-small ${(data.settings.themeMode || DEFAULT_THEME) === 'dark' ? 'button-secondary' : 'button-outline'}`}
-                      disabled={(data.settings.themeMode || DEFAULT_THEME) === 'dark'}
-                    >
-                      {(data.settings.themeMode || DEFAULT_THEME) === 'dark' ? 'Currently Applied' : 'Set as Active'}
-                    </button>
-                  </div>
-                </div>
-              </div>
-
-            </div>
-          </div>
+          </>
         )}
 
-        {/* SITE SETTINGS SECTION */}
         {adminSection === 'settings' && (
-          <div>
-            <div className="admin-topbar">
-              <div>
-                <span className="eyebrow">Brand & Details</span>
-                <h1>Site Settings</h1>
-              </div>
-            </div>
+          <>
+            <AdminHeading eyebrow="Website" title="Site Settings" />
             <form
               className="admin-panel admin-form"
               onSubmit={(e) => {
@@ -554,685 +438,99 @@ export default function AdminPage() {
                 updateSettings(updated);
               }}
             >
-              <div className="field">
-                <label>Lab Name</label>
-                <input className="input" name="labName" defaultValue={data.settings.labName} required />
-              </div>
-              <div className="field">
-                <label>Short Name</label>
-                <input className="input" name="shortName" defaultValue={data.settings.shortName} required />
-              </div>
-              <div className="field">
-                <label>Subtitle</label>
-                <input className="input" name="subtitle" defaultValue={data.settings.subtitle} />
-              </div>
-              <div className="field">
-                <label>Tagline</label>
-                <input className="input" name="tagline" defaultValue={data.settings.tagline} />
-              </div>
-              <div className="field span-2">
-                <label>Hero Title</label>
-                <input className="input" name="heroTitle" defaultValue={data.settings.heroTitle} />
-              </div>
-              <div className="field span-2">
-                <label>Hero Description</label>
-                <textarea className="textarea" name="heroDescription" defaultValue={data.settings.heroDescription} />
-              </div>
-              <div className="field span-2">
-                <label>Footer Description</label>
-                <textarea className="textarea" name="description" defaultValue={data.settings.description} />
-              </div>
-              <div className="field">
-                <label>Email</label>
-                <input className="input" name="email" defaultValue={data.settings.email} />
-              </div>
-              <div className="field">
-                <label>Phone</label>
-                <input className="input" name="phone" defaultValue={data.settings.phone} />
-              </div>
-              <div className="field">
-                <label>Appearance Mode</label>
-                <select className="select" name="themeMode" defaultValue={data.settings.themeMode || DEFAULT_THEME}>
-                  <option value="light">Light Mode (Default)</option>
-                  <option value="dark">Dark Mode</option>
-                </select>
-              </div>
-              <div className="field span-2">
-                <label>Location</label>
-                <input className="input" name="location" defaultValue={data.settings.location} />
-              </div>
-              <div className="span-2">
+            <label className="field">
+              <span>Lab Name</span>
+              <input className="input" name="labName" defaultValue={data.settings.labName} required />
+            </label>
+            <label className="field">
+              <span>Short Name</span>
+              <input className="input" name="shortName" defaultValue={data.settings.shortName} required />
+            </label>
+            <label className="field">
+              <span>Subtitle</span>
+              <input className="input" name="subtitle" defaultValue={data.settings.subtitle} />
+            </label>
+            <label className="field">
+              <span>Tagline</span>
+              <input className="input" name="tagline" defaultValue={data.settings.tagline} />
+            </label>
+            <label className="field span-2">
+              <span>Hero Title</span>
+              <input className="input" name="heroTitle" defaultValue={data.settings.heroTitle} />
+            </label>
+            <label className="field span-2">
+              <span>Hero Description</span>
+              <textarea className="textarea" name="heroDescription" defaultValue={data.settings.heroDescription} />
+            </label>
+            <label className="field span-2">
+              <span>Footer Description</span>
+              <textarea className="textarea" name="description" defaultValue={data.settings.description} />
+            </label>
+            <label className="field">
+              <span>Email</span>
+              <input className="input" name="email" inputMode="email" defaultValue={data.settings.email} />
+            </label>
+            <label className="field">
+              <span>Phone</span>
+              <input className="input" name="phone" type="tel" defaultValue={data.settings.phone} />
+            </label>
+            <label className="field">
+              <span>Appearance Mode</span>
+              <select className="select" name="themeMode" defaultValue={data.settings.themeMode || DEFAULT_THEME}>
+                <option value="light">Light Mode (Default)</option>
+                <option value="dark">Dark Mode</option>
+              </select>
+            </label>
+            <label className="field span-2">
+              <span>Location</span>
+              <input className="input" name="location" defaultValue={data.settings.location} />
+            </label>
+              <div className="form-actions">
                 <BusyButton type="submit" busy={isSaving} busyLabel="Saving…">
                   Save Settings
                 </BusyButton>
               </div>
             </form>
-          </div>
+          </>
         )}
 
         {adminSection === 'recruitment' && <RecruitmentAdmin />}
 
-        {/* COLLECTION CRUD SECTIONS (RESEARCH, PEOPLE, PUBLICATIONS, PATENTS, GALLERY, PROJECTS, NEWS) */}
-        {['research', 'people', 'publications', 'patents', 'gallery', 'projects', 'news'].includes(adminSection) && (
-          <div>
-            <div className="admin-topbar">
-              <div>
-                <span className="eyebrow">Collection Management</span>
-                <h1 style={{ textTransform: 'capitalize' }}>{adminSection}</h1>
-              </div>
-              <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center' }}>
-                {adminSection === 'people' && (
-                  <button
-                    className="button button-outline"
-                    onClick={() => setIsReorderingPeople(true)}
-                    style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}
-                  >
-                    ⇅ Reorder People
-                  </button>
-                )}
-                <button
-                  className="button"
-                  onClick={() => setEditingItem({ collection: adminSection, data: {} })}
-                >
-                  + Add {adminSection === 'people' ? 'Person' : adminSection === 'news' ? 'News Item' : adminSection === 'patents' ? 'Patent' : adminSection === 'gallery' ? 'Photo' : adminSection.slice(0, -1)}
+        {collection && (
+          <>
+            <AdminHeading eyebrow="Content" title={COLLECTIONS[collection].title}>
+              {collection === 'people' && (
+                <button className="button button-outline" onClick={() => setIsReorderingPeople(true)}>
+                  <AdminIcon name="reorder" /> Reorder
                 </button>
-              </div>
-            </div>
+              )}
+              <button className="button" onClick={() => setEditingItem({ collection, data: {} })}>
+                <AdminIcon name="add" /> Add {COLLECTIONS[collection].one}
+              </button>
+            </AdminHeading>
 
-            {adminSection === 'news' && (
-              <p style={{ margin: '0 0 20px', maxWidth: '720px', color: 'var(--muted)' }}>
+            {collection === 'news' && (
+              <p className="admin-intro">
                 These items appear in the scrolling news section on the home page, with the latest one highlighted. Lab relevant papers
                 and patents from this year and last year are added there automatically, so you do not need to enter them here.
-                {!activePages.news && <strong style={{ display: 'block', marginTop: '8px', color: 'var(--warning)' }}>The news section is switched off. Turn it on under Page Activation.</strong>}
+                {!activePages.news && <strong className="admin-warning">The news section is switched off. Turn it on under Page Activation.</strong>}
               </p>
             )}
 
-            {(() => {
-              const rawItems = ((data[adminSection as keyof typeof data] as any[]) || (adminSection === 'patents' ? (seedData.patents || []) : adminSection === 'gallery' ? (seedData.gallery || []) : [])) || [];
-              const q = tableSearch.toLowerCase().trim();
-
-              const filteredItems = rawItems.filter((item) => {
-                // Text search across common fields
-                const textMatch =
-                  !q ||
-                  `${item.title || item.name || ''} ${item.role || ''} ${item.venue || ''} ${item.authors || ''} ${item.inventors || ''} ${item.patentNumber || ''} ${item.jurisdiction || ''} ${item.lead || ''} ${item.summary || ''} ${item.interests || ''} ${item.category || ''} ${item.caption || ''}`
-                    .toLowerCase()
-                    .includes(q);
-
-                // Group filter for People
-                if (adminSection === 'people' && groupFilter !== 'All') {
-                  if (item.group !== groupFilter) return false;
-                }
-
-                // Relevance filter for Publications
-                if (adminSection === 'publications' && relevanceFilter !== 'All') {
-                  if (relevanceFilter === 'Lab Relevant' && !item.isLabRelevant) return false;
-                  if (relevanceFilter === 'Non-Lab' && item.isLabRelevant) return false;
-                }
-
-                // Status filter for Patents
-                if (adminSection === 'patents' && patentStatusFilter !== 'All') {
-                  if (item.status !== patentStatusFilter) return false;
-                }
-
-                return textMatch;
-              });
-
-              return (
-                <div className="admin-table-wrapper">
-                  <div className="admin-filter-bar">
-                    <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap', flex: 1, alignItems: 'center' }}>
-                      <input
-                        className="input"
-                        type="search"
-                        placeholder={`Search ${adminSection} by title, author, description...`}
-                        value={tableSearch}
-                        onChange={(e) => setTableSearch(e.target.value)}
-                        style={{ maxWidth: '340px' }}
-                      />
-
-                      {adminSection === 'people' && (
-                        <select
-                          className="select"
-                          value={groupFilter}
-                          onChange={(e) => setGroupFilter(e.target.value)}
-                          style={{ width: '160px' }}
-                        >
-                          <option value="All">All Groups</option>
-                          <option value="Faculty">Faculty</option>
-                          <option value="Researchers">Researchers</option>
-                          <option value="Project Staff">Project Staff</option>
-                          <option value="Students">Students</option>
-                          <option value="Alumni">Alumni</option>
-                        </select>
-                      )}
-
-                      {adminSection === 'publications' && (
-                        <select
-                          className="select"
-                          value={relevanceFilter}
-                          onChange={(e) => setRelevanceFilter(e.target.value)}
-                          style={{ width: '180px' }}
-                        >
-                          <option value="All">All Publications</option>
-                          <option value="Lab Relevant">✓ Lab Relevant Only</option>
-                          <option value="Non-Lab">✕ Non-Lab Papers</option>
-                        </select>
-                      )}
-
-                      {adminSection === 'patents' && (
-                        <select
-                          className="select"
-                          value={patentStatusFilter}
-                          onChange={(e) => setPatentStatusFilter(e.target.value)}
-                          style={{ width: '160px' }}
-                        >
-                          <option value="All">All Statuses</option>
-                          <option value="Granted">Granted</option>
-                          <option value="Published">Published</option>
-                          <option value="Filed">Filed</option>
-                          <option value="Pending">Pending</option>
-                        </select>
-                      )}
-                    </div>
-
-                    <span style={{ fontSize: '0.86rem', color: 'var(--muted)', fontWeight: 600 }}>
-                      Showing {filteredItems.length} of {rawItems.length} {adminSection}
-                    </span>
-                  </div>
-
-                  {filteredItems.length > 0 ? (
-                    <table className="admin-table">
-                      <thead>
-                        <tr>
-                          {adminSection === 'people' && (
-                            <>
-                              <th style={{ width: '70px', textAlign: 'center' }}>Order</th>
-                              <th>Researcher Profile</th>
-                              <th>Contact & Scholar</th>
-                              <th>Publications</th>
-                              <th>Actions</th>
-                            </>
-                          )}
-
-                          {adminSection === 'publications' && (
-                            <>
-                              <th>Publication Title & Type</th>
-                              <th>Authors</th>
-                              <th>Venue & Year</th>
-                              <th>Lab Relevant</th>
-                              <th>Actions</th>
-                            </>
-                          )}
-
-                          {adminSection === 'patents' && (
-                            <>
-                              <th>Patent Title & Status</th>
-                              <th>Inventors & Jurisdiction</th>
-                              <th>Patent No & Year</th>
-                              <th>Actions</th>
-                            </>
-                          )}
-
-                          {adminSection === 'gallery' && (
-                            <>
-                              <th style={{ width: '120px' }}>Photo</th>
-                              <th>Caption / Description</th>
-                              <th style={{ width: '140px' }}>Date</th>
-                              <th>Actions</th>
-                            </>
-                          )}
-
-                          {adminSection === 'projects' && (
-                            <>
-                              <th>Project Title & Status</th>
-                              <th>Lead & Funding</th>
-                              <th>Timeline & Tags</th>
-                              <th>Actions</th>
-                            </>
-                          )}
-
-                          {adminSection === 'news' && (
-                            <>
-                              <th>News Update & Category</th>
-                              <th>Publish Date</th>
-                              <th>Summary</th>
-                              <th>Actions</th>
-                            </>
-                          )}
-
-                          {adminSection === 'research' && (
-                            <>
-                              <th>Research Theme</th>
-                              <th>Description</th>
-                              <th>Actions</th>
-                            </>
-                          )}
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {filteredItems.map((item) => {
-                          const initials = (name: string) =>
-                            name
-                              .split(/\s+/)
-                              .filter(Boolean)
-                              .slice(0, 2)
-                              .map((x) => x[0])
-                              .join('')
-                              .toUpperCase() || 'RL';
-
-                          return (
-                            <tr key={item.id}>
-                              {/* PEOPLE TABLE CELLS */}
-                              {adminSection === 'people' && (
-                                <>
-                                  <td style={{ textAlign: 'center', width: '70px', padding: '8px 4px' }}>
-                                    {(() => {
-                                      const fullList = data.people || [];
-                                      const currentIdx = fullList.findIndex((p) => p.id === item.id);
-                                      const isFirst = currentIdx === 0;
-                                      const isLast = currentIdx === fullList.length - 1;
-                                      return (
-                                        <div style={{ display: 'inline-flex', flexDirection: 'column', gap: '2px', alignItems: 'center' }}>
-                                          <button
-                                            type="button"
-                                            className="icon-button"
-                                            title="Move Up"
-                                            disabled={isFirst}
-                                            onClick={() => moveItem('people', item.id, 'up')}
-                                            style={{
-                                              width: '26px',
-                                              height: '24px',
-                                              padding: 0,
-                                              fontSize: '0.75rem',
-                                              cursor: isFirst ? 'not-allowed' : 'pointer',
-                                              opacity: isFirst ? 0.25 : 1
-                                            }}
-                                          >
-                                            ▲
-                                          </button>
-                                          <span style={{ fontSize: '0.75rem', fontWeight: 800, color: 'var(--muted)', minWidth: '24px', textAlign: 'center' }}>
-                                            #{currentIdx >= 0 ? currentIdx + 1 : '-'}
-                                          </span>
-                                          <button
-                                            type="button"
-                                            className="icon-button"
-                                            title="Move Down"
-                                            disabled={isLast}
-                                            onClick={() => moveItem('people', item.id, 'down')}
-                                            style={{
-                                              width: '26px',
-                                              height: '24px',
-                                              padding: 0,
-                                              fontSize: '0.75rem',
-                                              cursor: isLast ? 'not-allowed' : 'pointer',
-                                              opacity: isLast ? 0.25 : 1
-                                            }}
-                                          >
-                                            ▼
-                                          </button>
-                                        </div>
-                                      );
-                                    })()}
-                                  </td>
-                                  <td>
-                                    <div className="table-user-cell">
-                                      <div
-                                        className="table-user-avatar"
-                                        style={{
-                                          overflow: 'hidden',
-                                          padding: 0,
-                                          background: 'var(--surface-soft)'
-                                        }}
-                                      >
-                                        {item.image ? (
-                                          <img
-                                            src={item.image}
-                                            alt={item.name}
-                                            style={{
-                                              width: '100%',
-                                              height: '100%',
-                                              objectFit: 'cover',
-                                              objectPosition: 'center top'
-                                            }}
-                                          />
-                                        ) : (
-                                          initials(item.name)
-                                        )}
-                                      </div>
-                                      <div>
-                                        <strong style={{ fontSize: '0.95rem', display: 'block' }}>{item.name}</strong>
-                                        <div style={{ display: 'flex', gap: '0.35rem', marginTop: '0.2rem' }}>
-                                          <span className="tag" style={{ fontSize: '0.72rem' }}>{item.group}</span>
-                                          {item.hidden && <span className="tag" style={{ fontSize: '0.72rem', marginLeft: '4px', color: 'var(--danger)' }}>Hidden</span>}
-                                          <small style={{ color: 'var(--muted)' }}>· {item.role}</small>
-                                        </div>
-                                      </div>
-                                    </div>
-                                  </td>
-                                  <td>
-                                    <a className="card-link" href={`mailto:${item.email}`} style={{ fontSize: '0.85rem' }}>
-                                      {item.email}
-                                    </a>
-                                    <div style={{ marginTop: '0.25rem', display: 'flex', gap: '0.35rem', flexWrap: 'wrap' }}>
-                                      {item.scholarUrl ? (
-                                        <span className="tag" style={{ background: 'rgba(16, 185, 129, 0.15)', color: '#34d399', borderColor: 'rgba(16, 185, 129, 0.3)', fontSize: '0.7rem' }}>
-                                          ✓ Scholar
-                                        </span>
-                                      ) : (
-                                        <span className="tag" style={{ opacity: 0.6, fontSize: '0.7rem' }}>
-                                          No Scholar
-                                        </span>
-                                      )}
-                                      {item.linkedin && (
-                                        <a
-                                          href={formatLinkedInUrl(item.linkedin)}
-                                          target="_blank"
-                                          rel="noopener noreferrer"
-                                          className="tag"
-                                          style={{ background: 'rgba(14, 165, 233, 0.15)', color: '#38bdf8', borderColor: 'rgba(14, 165, 233, 0.35)', fontSize: '0.7rem', textDecoration: 'none' }}
-                                          title={item.linkedin}
-                                        >
-                                          in LinkedIn
-                                        </a>
-                                      )}
-                                    </div>
-                                  </td>
-                                  <td>
-                                    {(() => {
-                                      const lastName = (item.name || '').trim().split(/\s+/).pop()?.toLowerCase();
-                                      const pubCount = (data.publications || []).filter((p) => {
-                                        if (p.personId) return p.personId === item.id;
-                                        return !!(lastName && lastName.length >= 2 && p.authors?.toLowerCase().includes(lastName));
-                                      }).length;
-                                      return (
-                                        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem', alignItems: 'flex-start' }}>
-                                          <span className="tag" style={{ background: 'var(--surface-soft)', color: 'var(--primary)' }}>
-                                            📚 {pubCount} Papers
-                                          </span>
-                                          <div style={{ display: 'flex', gap: '0.35rem' }}>
-                                            <button
-                                              className="button button-small button-outline"
-                                              disabled={!!syncingPersonId}
-                                              onClick={() => handleSyncPublications(item.id, item.scholarUrl, item.name)}
-                                              style={{ fontSize: '0.75rem', padding: '3px 8px' }}
-                                            >
-                                              {syncingPersonId === item.id ? <><Spinner /> Syncing…</> : '🔄 Sync'}
-                                            </button>
-                                            <button
-                                              className="button button-small button-secondary"
-                                              onClick={() => setCuratingPerson(item)}
-                                              style={{ fontSize: '0.75rem', padding: '3px 8px' }}
-                                            >
-                                              🎯 Curate
-                                            </button>
-                                          </div>
-                                        </div>
-                                      );
-                                    })()}
-                                  </td>
-                                </>
-                              )}
-
-                              {/* PUBLICATIONS TABLE CELLS */}
-                              {adminSection === 'publications' && (
-                                <>
-                                  <td style={{ maxWidth: '300px' }}>
-                                    <div style={{ display: 'flex', gap: '0.35rem', marginBottom: '0.25rem' }}>
-                                      <span className="tag">{item.type}</span>
-                                      {item.doi && (
-                                        <a
-                                          className="tag"
-                                          href={`https://doi.org/${item.doi}`}
-                                          target="_blank"
-                                          rel="noopener noreferrer"
-                                          style={{ background: 'rgba(16, 185, 129, 0.15)', color: '#34d399', textDecoration: 'none' }}
-                                        >
-                                          DOI
-                                        </a>
-                                      )}
-                                    </div>
-                                    <strong style={{ fontSize: '0.95rem', lineHeight: '1.3', display: 'block' }}>
-                                      {item.title}
-                                    </strong>
-                                  </td>
-                                  <td style={{ color: 'var(--muted)', fontSize: '0.88rem' }}>{item.authors}</td>
-                                  <td>
-                                    <strong style={{ fontSize: '0.88rem', display: 'block' }}>{item.venue}</strong>
-                                    {item.year && <span className="tag" style={{ marginTop: '0.2rem' }}>{item.year}</span>}
-                                  </td>
-                                  <td>
-                                    <button
-                                      className={`button button-small ${item.isLabRelevant ? 'button-secondary' : 'button-outline'}`}
-                                      style={{
-                                        background: item.isLabRelevant ? 'var(--surface-soft)' : 'transparent',
-                                        color: item.isLabRelevant ? 'var(--primary)' : 'var(--muted)',
-                                        borderColor: item.isLabRelevant ? 'var(--primary)' : 'var(--line)',
-                                        fontSize: '0.78rem'
-                                      }}
-                                      onClick={() => {
-                                        updateItem('publications', item.id, { isLabRelevant: !item.isLabRelevant });
-                                      }}
-                                    >
-                                      {item.isLabRelevant ? '✓ Lab Relevant' : '+ Mark Relevant'}
-                                    </button>
-                                  </td>
-                                </>
-                              )}
-
-                              {/* PATENTS TABLE CELLS */}
-                              {adminSection === 'patents' && (
-                                <>
-                                  <td>
-                                    <strong style={{ fontSize: '0.95rem', display: 'block' }}>{item.title}</strong>
-                                    <span
-                                      className="tag"
-                                      style={{
-                                        fontSize: '0.72rem',
-                                        marginTop: '4px',
-                                        background: item.status === 'Granted' ? 'color-mix(in srgb, var(--success) 15%, transparent)' : 'color-mix(in srgb, var(--primary) 15%, transparent)',
-                                        color: item.status === 'Granted' ? 'var(--success)' : 'var(--primary)'
-                                      }}
-                                    >
-                                      {item.status} ({item.year})
-                                    </span>
-                                  </td>
-                                  <td style={{ color: 'var(--muted)', fontSize: '0.85rem' }}>
-                                    <div><strong>Inventors:</strong> {item.inventors}</div>
-                                    <div style={{ fontSize: '0.78rem', marginTop: '2px' }}>{item.jurisdiction}</div>
-                                  </td>
-                                  <td style={{ fontSize: '0.85rem', fontWeight: 600 }}>
-                                    {item.patentNumber}
-                                  </td>
-                                </>
-                              )}
-
-                              {/* GALLERY TABLE CELLS */}
-                              {adminSection === 'gallery' && (
-                                <>
-                                  <td>
-                                    <div
-                                      style={{
-                                        width: '100px',
-                                        height: '64px',
-                                        borderRadius: '8px',
-                                        overflow: 'hidden',
-                                        background: 'var(--surface-soft)',
-                                        border: '1px solid var(--line)',
-                                        display: 'grid',
-                                        placeItems: 'center'
-                                      }}
-                                    >
-                                      {item.imageUrl ? (
-                                        <img
-                                          src={item.imageUrl}
-                                          alt={item.caption || 'Gallery photo'}
-                                          style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-                                        />
-                                      ) : (
-                                        <span style={{ fontSize: '1.4rem' }}>🖼️</span>
-                                      )}
-                                    </div>
-                                  </td>
-                                  <td>
-                                    <span style={{ fontSize: '0.92rem', color: item.caption ? 'var(--text)' : 'var(--muted)', fontStyle: item.caption ? 'normal' : 'italic' }}>
-                                      {item.caption || 'No caption provided'}
-                                    </span>
-                                  </td>
-                                  <td style={{ color: 'var(--muted)', fontSize: '0.85rem' }}>
-                                    {item.date ? `📅 ${item.date}` : '—'}
-                                  </td>
-                                </>
-                              )}
-
-                              {/* PROJECTS TABLE CELLS */}
-                              {adminSection === 'projects' && (
-                                <>
-                                  <td>
-                                    <strong style={{ fontSize: '0.95rem', display: 'block', marginBottom: '0.25rem' }}>
-                                      {item.title}
-                                    </strong>
-                                    <span
-                                      className="tag"
-                                      style={{
-                                        background: item.status === 'Ongoing' ? 'rgba(16, 185, 129, 0.2)' : 'rgba(148, 163, 184, 0.2)',
-                                        color: item.status === 'Ongoing' ? '#34d399' : '#94a3b8'
-                                      }}
-                                    >
-                                      {item.status}
-                                    </span>
-                                  </td>
-                                  <td>
-                                    <strong style={{ fontSize: '0.88rem', display: 'block' }}>Lead: {item.lead}</strong>
-                                    <small style={{ color: 'var(--muted)' }}>{item.funding || 'Institutional'}</small>
-                                  </td>
-                                  <td>
-                                    <div style={{ fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.25rem' }}>
-                                      {item.start} – {item.end}
-                                    </div>
-                                    <div style={{ display: 'flex', gap: '0.25rem', flexWrap: 'wrap' }}>
-                                      {(item.tags || []).slice(0, 3).map((t: string, i: number) => (
-                                        <span key={i} className="tag" style={{ fontSize: '0.7rem' }}>
-                                          {t}
-                                        </span>
-                                      ))}
-                                    </div>
-                                  </td>
-                                </>
-                              )}
-
-                              {/* NEWS TABLE CELLS */}
-                              {adminSection === 'news' && (
-                                <>
-                                  <td>
-                                    <strong style={{ fontSize: '0.95rem', display: 'block', marginBottom: '0.25rem' }}>
-                                      {item.title}
-                                    </strong>
-                                    <span className="tag" style={{ fontSize: '0.72rem' }}>{item.category}</span>
-                                  </td>
-                                  <td style={{ fontSize: '0.88rem', fontWeight: 600, color: 'var(--muted)' }}>
-                                    {item.date}
-                                  </td>
-                                  <td style={{ color: 'var(--muted)', fontSize: '0.85rem', maxWidth: '320px' }}>
-                                    {item.summary}
-                                  </td>
-                                </>
-                              )}
-
-                              {/* RESEARCH TABLE CELLS */}
-                              {adminSection === 'research' && (
-                                <>
-                                  <td>
-                                    <div className="table-user-cell">
-                                      <div className="table-user-avatar" style={{ borderRadius: '8px', fontSize: '0.8rem' }}>
-                                        {item.icon}
-                                      </div>
-                                      <div>
-                                        <strong style={{ fontSize: '0.95rem', display: 'block' }}>{item.title}</strong>
-                                        <div style={{ display: 'flex', gap: '0.25rem', marginTop: '0.2rem' }}>
-                                          {(item.tags || []).slice(0, 3).map((t: string, i: number) => (
-                                            <span key={i} className="tag" style={{ fontSize: '0.7rem' }}>
-                                              {t}
-                                            </span>
-                                          ))}
-                                        </div>
-                                      </div>
-                                    </div>
-                                  </td>
-                                  <td style={{ color: 'var(--muted)', fontSize: '0.85rem', maxWidth: '360px' }}>
-                                    {item.description}
-                                  </td>
-                                </>
-                              )}
-
-                              {/* COMMON ACTIONS COLUMN */}
-                              <td>
-                                <div className="row-actions">
-                                  {adminSection === 'people' && (
-                                    <button
-                                      title={item.hidden ? 'Show on the website' : 'Hide from the website. Nothing is deleted.'}
-                                      aria-label={`${item.hidden ? 'Show' : 'Hide'} ${item.name}`}
-                                      onClick={() => updateItem('people', item.id, { hidden: !item.hidden })}
-                                    >
-                                      {item.hidden ? '👁️ Show' : '🙈 Hide'}
-                                    </button>
-                                  )}
-                                  <button
-                                    onClick={() => setEditingItem({ collection: adminSection, id: item.id, data: item })}
-                                  >
-                                    ✏️ Edit
-                                  </button>
-                                  <button
-                                    className="button-danger"
-                                    onClick={() => {
-                                      if (adminSection === 'people') {
-                                        const lastName = (item.name || '').trim().split(/\s+/).filter(Boolean).pop()?.toLowerCase();
-                                        const matchingPubs = (data.publications || []).filter((p) =>
-                                          p.personId === item.id || (!p.personId && lastName && lastName.length >= 2 && p.authors?.toLowerCase().includes(lastName))
-                                        );
-                                        const count = matchingPubs.length;
-                                        const confirmMsg = count > 0
-                                          ? `Delete "${item.name}" and their ${count} corresponding publication(s)?`
-                                          : `Delete "${item.name}"?`;
-                                        if (confirm(confirmMsg)) {
-                                          deleteItem('people', item.id);
-                                        }
-                                      } else {
-                                        if (confirm(`Delete "${item.title || item.name}"?`)) {
-                                          deleteItem(adminSection as any, item.id);
-                                        }
-                                      }
-                                    }}
-                                  >
-                                    🗑️ Delete
-                                  </button>
-                                </div>
-                              </td>
-                            </tr>
-                          );
-                        })}
-                      </tbody>
-                    </table>
-                  ) : (
-                    <div className="empty-state" style={{ padding: '3rem 1rem' }}>
-                      No {adminSection} items match your search.
-                    </div>
-                  )}
-                </div>
-              );
-            })()}
-          </div>
+            <CollectionTable
+              key={collection}
+              collection={collection}
+              syncingPersonId={syncingPersonId}
+              onSync={handleSyncPublications}
+              onCurate={setCuratingPerson}
+              onEdit={(item) => setEditingItem({ collection, id: item.id, data: item })}
+            />
+          </>
         )}
 
-        {/* DATA IMPORT / EXPORT SECTION */}
         {adminSection === 'data' && (
-          <div>
-            <div className="admin-topbar">
-              <div>
-                <span className="eyebrow">Backup & Maintenance</span>
-                <h1>Import / Export Content</h1>
-              </div>
-            </div>
+          <>
+            <AdminHeading eyebrow="Website" title="Import / Export" />
 
             <div className="admin-panel">
               <h2>Export Content</h2>
@@ -1275,604 +573,269 @@ export default function AdminPage() {
                 Reset All Content
               </button>
             </div>
-          </div>
+          </>
         )}
-      </section>
+      </AdminShell>
 
-      {/* MODAL FOR EDITING USER (SUPER ADMIN ONLY) */}
       {editingUser && (
-        <div className="modal-backdrop" onClick={() => setEditingUser(null)}>
-          <div className="modal" onClick={(e) => e.stopPropagation()}>
-            <div className="modal-header">
-              <h2>Edit User (@{editingUser.username})</h2>
-              <button className="icon-button" onClick={() => setEditingUser(null)}>
-                ×
-              </button>
+        <AdminModal title={`Edit ${editingUser.name}`} note={`@${editingUser.username}`} isForm onClose={() => setEditingUser(null)}>
+          <form
+            className="admin-form"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            const formData = new FormData(e.currentTarget);
+            const name = String(formData.get('name')).trim();
+            const email = String(formData.get('email')).trim();
+            const role = String(formData.get('role')) as UserRole;
+            const personId = formData.get('personId') as string | null;
+            const password = String(formData.get('password')).trim();
+
+            const success = await withAccountBusy('update', () =>
+              updateAdminUser(editingUser.id, {
+                name,
+                email,
+                role,
+                personId,
+                ...(password ? { password } : {})
+              })
+            );
+
+            if (success) {
+              await reloadContent();
+              setEditingUser(null);
+            }
+          }}
+          >
+          <label className="field">
+            <span>Full Name</span>
+            <input className="input" name="name" defaultValue={editingUser.name} required />
+          </label>
+          <label className="field">
+            <span>Email</span>
+            <input className="input" name="email" type="email" defaultValue={editingUser.email} required />
+          </label>
+          <AccountRoleFields account={editingUser} people={data.people} users={usersList} />
+          <label className="field">
+            <span>New Password (Optional)</span>
+            <input
+              className="input"
+              name="password"
+              type="password"
+              placeholder="Leave blank to keep unchanged"
+            />
+          </label>
+            <div className="modal-actions">
+              <BusyButton type="submit" busy={accountBusy === 'update'} busyLabel="Saving…">
+                Update Details
+              </BusyButton>
             </div>
-            <form
-              className="admin-form"
-              style={{ marginTop: '20px' }}
-              onSubmit={async (e) => {
-                e.preventDefault();
-                const formData = new FormData(e.currentTarget);
-                const name = String(formData.get('name')).trim();
-                const email = String(formData.get('email')).trim();
-                const role = String(formData.get('role')) as UserRole;
-                const personId = formData.get('personId') as string | null;
-                const password = String(formData.get('password')).trim();
+          </form>
+        </AdminModal>
+      )}
 
-                const success = await withAccountBusy('update', () =>
-                  updateAdminUser(editingUser.id, {
-                    name,
-                    email,
-                    role,
-                    personId,
-                    ...(password ? { password } : {})
-                  })
-                );
-
-                if (success) {
-                  await reloadContent();
-                  setEditingUser(null);
-                }
-              }}
-            >
+      {addingAccount && (
+        <AdminModal title={addingAccount === 'member' ? 'Add Lab Member' : 'Add Admin'} isForm onClose={() => setAddingAccount(null)}>
+          <form className="admin-form" onSubmit={handleCreateUser}>
+          <div className="field">
+            <label htmlFor="new-name">Full Name</label>
+            <input className="input" id="new-name" required value={newName} onChange={(e) => setNewName(e.target.value)} />
+          </div>
+          <div className="field">
+            <label htmlFor="new-email">Email</label>
+            <input className="input" id="new-email" type="email" required value={newEmail} onChange={(e) => setNewEmail(e.target.value)} />
+          </div>
+          {addingAccount === 'member' ? (
+            <p className="note span-2">
+              They get a welcome email with a link to choose a password and a request to complete their profile. If their
+              email is already on the People page, the login is linked to that entry.
+            </p>
+          ) : (
+            <>
               <div className="field">
-                <label>Full Name</label>
-                <input className="input" name="name" defaultValue={editingUser.name} required />
+                <label htmlFor="new-username">Username</label>
+                <input className="input" id="new-username" required value={newUsername} onChange={(e) => setNewUsername(e.target.value)} />
               </div>
               <div className="field">
-                <label>Email</label>
-                <input className="input" name="email" type="email" defaultValue={editingUser.email} required />
-              </div>
-              <AccountRoleFields account={editingUser} people={data.people} users={usersList} />
-              <div className="field">
-                <label>New Password (Optional)</label>
+                <label htmlFor="new-account-password">Password (at least 10 characters)</label>
                 <input
                   className="input"
-                  name="password"
+                  id="new-account-password"
                   type="password"
-                  placeholder="Leave blank to keep unchanged"
+                  autoComplete="new-password"
+                  minLength={10}
+                  required
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
                 />
               </div>
-              <div className="span-2">
-                <BusyButton type="submit" busy={accountBusy === 'update'} busyLabel="Saving…">
-                  Update Details
-                </BusyButton>
+              <div className="field span-2">
+                <label htmlFor="new-role">Role</label>
+                <select className="select" id="new-role" name="role" defaultValue="admin">
+                  <option value="admin">Admin (Content & Settings)</option>
+                  <option value="superadmin">Super Admin (Content + User Management)</option>
+                </select>
               </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* MODAL FOR ADDING USER (SUPER ADMIN ONLY) */}
-      {addingAccount && (
-        <div className="modal-backdrop" onClick={() => setAddingAccount(null)}>
-          <div className="modal" onClick={(e) => e.stopPropagation()}>
-            <div className="modal-header">
-              <h2>{addingAccount === 'member' ? 'Add Lab Member' : 'Add Admin'}</h2>
-              <button className="icon-button" onClick={() => setAddingAccount(null)}>
-                ×
-              </button>
+            </>
+          )}
+            <div className="modal-actions">
+              <BusyButton type="submit" busy={accountBusy === 'create'} busyLabel="Creating account…">
+                {addingAccount === 'member' ? 'Add and Send Email' : 'Create Account'}
+              </BusyButton>
             </div>
-            <form className="admin-form" onSubmit={handleCreateUser} style={{ marginTop: '20px' }}>
-              <div className="field">
-                <label htmlFor="new-name">Full Name</label>
-                <input className="input" id="new-name" required value={newName} onChange={(e) => setNewName(e.target.value)} />
-              </div>
-              <div className="field">
-                <label htmlFor="new-email">Email</label>
-                <input className="input" id="new-email" type="email" required value={newEmail} onChange={(e) => setNewEmail(e.target.value)} />
-              </div>
-              {addingAccount === 'member' ? (
-                <p className="span-2" style={{ margin: 0, color: 'var(--muted)' }}>
-                  They get a welcome email with a link to choose a password and a request to complete their profile. If their
-                  email is already on the People page, the login is linked to that entry.
-                </p>
-              ) : (
-                <>
-                  <div className="field">
-                    <label htmlFor="new-username">Username</label>
-                    <input className="input" id="new-username" required value={newUsername} onChange={(e) => setNewUsername(e.target.value)} />
-                  </div>
-                  <div className="field">
-                    <label htmlFor="new-account-password">Password (at least 10 characters)</label>
-                    <input
-                      className="input"
-                      id="new-account-password"
-                      type="password"
-                      autoComplete="new-password"
-                      minLength={10}
-                      required
-                      value={newPassword}
-                      onChange={(e) => setNewPassword(e.target.value)}
-                    />
-                  </div>
-                  <div className="field span-2">
-                    <label htmlFor="new-role">Role</label>
-                    <select className="select" id="new-role" name="role" defaultValue="admin">
-                      <option value="admin">Admin (Content & Settings)</option>
-                      <option value="superadmin">Super Admin (Content + User Management)</option>
-                    </select>
-                  </div>
-                </>
-              )}
-              <div className="span-2">
-                <BusyButton type="submit" busy={accountBusy === 'create'} busyLabel="Creating account…">
-                  {addingAccount === 'member' ? 'Add and Send Email' : 'Create Account'}
-                </BusyButton>
-              </div>
-            </form>
-          </div>
-        </div>
+          </form>
+        </AdminModal>
       )}
 
-      {/* MODAL FOR EDITING / ADDING CONTENT ITEMS */}
       {editingItem && (
-        <div className="modal-backdrop" onClick={() => setEditingItem(null)}>
-          <div className="modal" onClick={(e) => e.stopPropagation()}>
-            <div className="modal-header">
-              <h2 style={{ textTransform: 'capitalize' }}>
-                {editingItem.id ? 'Edit' : 'Add'} {editingItem.collection === 'people' ? 'Person' : editingItem.collection === 'patents' ? 'Patent' : editingItem.collection === 'gallery' ? 'Gallery Photo' : editingItem.collection.slice(0, -1)}
-              </h2>
-              <button className="icon-button" onClick={() => setEditingItem(null)}>
-                ×
-              </button>
+        <AdminModal title={`${editingItem.id ? 'Edit' : 'Add'} ${COLLECTIONS[editingItem.collection].one}`} isForm onClose={() => setEditingItem(null)}>
+          <form
+            className="admin-form"
+            onSubmit={(e) => {
+              e.preventDefault();
+              const values = readItemForm(e.currentTarget, editingItem.collection);
+
+              if (editingItem.id) {
+                updateItem(editingItem.collection, editingItem.id, values);
+              } else {
+                addItem(editingItem.collection, values);
+              }
+              setEditingItem(null);
+            }}
+          >
+          {editingItem.collection === 'research' && (
+            <>
+              <label className="field span-2"><span>Research Area Title</span><input className="input" name="title" defaultValue={editingItem.data?.title || ''} required /></label>
+              <label className="field">
+                <span>Icon</span>
+                <select className="select" name="icon" defaultValue={iconFor({ icon: editingItem.data?.icon || '' })}>
+                  {THEME_ICONS.map((name) => <option key={name}>{name}</option>)}
+                </select>
+              </label>
+              <label className="field span-2"><span>Description</span><textarea className="textarea" name="description" defaultValue={editingItem.data?.description || ''} required /></label>
+              <label className="field span-2"><span>Tags (comma-separated)</span><input className="input" name="tags" defaultValue={(editingItem.data?.tags || []).join(', ')} /></label>
+            </>
+          )}
+
+          {editingItem.collection === 'people' && (
+            <>
+              <label className="field"><span>Full Name</span><input className="input" name="name" defaultValue={editingItem.data?.name || ''} required /></label>
+              <DesignationFields item={editingItem.data} />
+              <label className="field"><span>Email Address</span><input className="input" name="email" type="email" defaultValue={editingItem.data?.email || ''} required /></label>
+              <label className="field span-2">
+                <span>Google Scholar Profile URL (Compulsory)</span>
+                <input
+                  className="input"
+                  name="scholarUrl"
+                  type="url"
+                  placeholder="https://scholar.google.com/citations?user=..."
+                  defaultValue={editingItem.data?.scholarUrl || ''}
+                  required
+                />
+              </label>
+              <label className="field span-2">
+                <span>LinkedIn Handle or URL (Optional)</span>
+                <input
+                  className="input"
+                  name="linkedin"
+                  type="text"
+                  placeholder="e.g. ananya-rao or https://linkedin.com/in/ananya-rao"
+                  defaultValue={editingItem.data?.linkedin || ''}
+                />
+              </label>
+              <label className="field span-2"><span>Research Interests</span><input className="input" name="interests" defaultValue={editingItem.data?.interests || ''} /></label>
+              <PersonImageUploadField
+                onUploadingChange={setIsPhotoUploading}
+                initialUrl={editingItem.data?.image || ''}
+              />
+            </>
+          )}
+
+          {editingItem.collection === 'publications' && (
+            <>
+              <label className="field span-2"><span>Publication Title</span><input className="input" name="title" defaultValue={editingItem.data?.title || ''} required /></label>
+              <label className="field span-2"><span>Authors (comma-separated)</span><input className="input" name="authors" defaultValue={editingItem.data?.authors || ''} required /></label>
+              <label className="field"><span>Venue (Journal / Conference / Workshop)</span><input className="input" name="venue" defaultValue={editingItem.data?.venue || ''} required /></label>
+              <label className="field">
+                <span>Publication Year</span>
+                <select className="select" name="year" defaultValue={editingItem.data?.year || '2026'} required>
+                  {Array.from({ length: 16 }, (_, i) => String(2027 - i)).map((yr) => (
+                    <option key={yr} value={yr}>{yr}</option>
+                  ))}
+                </select>
+              </label>
+              <label className="field">
+                <span>Publication Type</span>
+                <select className="select" name="type" defaultValue={editingItem.data?.type || 'Journal'} required>
+                  <option value="Journal">Journal Article</option>
+                  <option value="Conference">Conference Paper</option>
+                  <option value="Workshop">Workshop Paper</option>
+                  <option value="Book Chapter">Book Chapter</option>
+                  <option value="Preprint">Preprint (arXiv)</option>
+                  <option value="Patent">Patent / Standard</option>
+                </select>
+              </label>
+              <label className="field">
+                <span>Lab Relevance</span>
+                <select className="select" name="isLabRelevant" defaultValue={editingItem.data?.isLabRelevant !== false ? 'true' : 'false'}>
+                  <option value="true">✓ Lab Relevant (Public on /publications)</option>
+                  <option value="false">✕ Non-Lab Paper (Internal Archive)</option>
+                </select>
+              </label>
+              <label className="field span-2"><span>DOI URL / Identifier (Optional)</span><input className="input" name="doi" defaultValue={editingItem.data?.doi || ''} placeholder="e.g. 10.1109/TMC.2025.1234567" /></label>
+            </>
+          )}
+
+          {editingItem.collection === 'patents' && <PatentFields item={editingItem.data} />}
+
+          {editingItem.collection === 'gallery' && <GalleryFields item={editingItem.data} onUploadingChange={setIsPhotoUploading} />}
+
+          {editingItem.collection === 'projects' && <ProjectFields item={editingItem.data} people={visiblePeople(data.people)} />}
+
+          {editingItem.collection === 'news' && (
+            <>
+              <label className="field span-2"><span>News Headline</span><input className="input" name="title" defaultValue={editingItem.data?.title || ''} required /></label>
+              <label className="field"><span>Publish Date (YYYY-MM-DD)</span><input className="input" name="date" type="date" defaultValue={editingItem.data?.date || new Date().toISOString().slice(0, 10)} required /></label>
+              <label className="field">
+                <span>Category</span>
+                <select className="select" name="category" defaultValue={editingItem.data?.category || 'Lab Update'} required>
+                  <option value="Announcement">Announcement</option>
+                  <option value="Lab Update">Lab Update</option>
+                  <option value="Publication">Publication</option>
+                  <option value="Presentation">Presentation / Talk</option>
+                  <option value="Award">Award & Recognition</option>
+                  <option value="Opportunity">Opportunity / Hiring</option>
+                  <option value="Event">Event / Workshop</option>
+                </select>
+              </label>
+              <label className="field span-2"><span>Summary & Highlights</span><textarea className="textarea" name="summary" defaultValue={editingItem.data?.summary || ''} required /></label>
+              <label className="field span-2">
+                <span>Link (optional)</span>
+                <input
+                  className="input"
+                  name="link"
+                  defaultValue={editingItem.data?.link || ''}
+                  pattern="(/|https?://).*"
+                  title="Start with / for a page on this site, or with https://"
+                  placeholder="/recruitment or https://..."
+                />
+              </label>
+            </>
+          )}
+
+            <div className="modal-actions">
+              <BusyButton type="submit" busy={isPhotoUploading} busyLabel="Waiting for the photo…">
+                Save {COLLECTIONS[editingItem.collection].one}
+              </BusyButton>
             </div>
-            <form
-              className="admin-form"
-              style={{ marginTop: '20px' }}
-              onSubmit={(e) => {
-                e.preventDefault();
-                const values = readItemForm(e.currentTarget, editingItem.collection);
-
-                if (editingItem.id) {
-                  updateItem(editingItem.collection as any, editingItem.id, values);
-                } else {
-                  addItem(editingItem.collection as any, values);
-                }
-                setEditingItem(null);
-              }}
-            >
-              {editingItem.collection === 'research' && (
-                <>
-                  <div className="field span-2"><label>Research Area Title</label><input className="input" name="title" defaultValue={editingItem.data?.title || ''} required /></div>
-                  <div className="field">
-                    <label>Icon</label>
-                    <select className="select" name="icon" defaultValue={iconFor({ icon: editingItem.data?.icon || '' })}>
-                      {THEME_ICONS.map((name) => <option key={name}>{name}</option>)}
-                    </select>
-                  </div>
-                  <div className="field span-2"><label>Description</label><textarea className="textarea" name="description" defaultValue={editingItem.data?.description || ''} required /></div>
-                  <div className="field span-2"><label>Tags (comma-separated)</label><input className="input" name="tags" defaultValue={(editingItem.data?.tags || []).join(', ')} /></div>
-                </>
-              )}
-
-              {editingItem.collection === 'people' && (
-                <>
-                  <div className="field"><label>Full Name</label><input className="input" name="name" defaultValue={editingItem.data?.name || ''} required /></div>
-                  <DesignationFields item={editingItem.data} />
-                  <div className="field"><label>Email Address</label><input className="input" name="email" type="email" defaultValue={editingItem.data?.email || ''} required /></div>
-                  <div className="field span-2">
-                    <label>Google Scholar Profile URL (Compulsory)</label>
-                    <input
-                      className="input"
-                      name="scholarUrl"
-                      type="url"
-                      placeholder="https://scholar.google.com/citations?user=..."
-                      defaultValue={editingItem.data?.scholarUrl || ''}
-                      required
-                    />
-                  </div>
-                  <div className="field span-2">
-                    <label>LinkedIn Handle or URL (Optional)</label>
-                    <input
-                      className="input"
-                      name="linkedin"
-                      type="text"
-                      placeholder="e.g. ananya-rao or https://linkedin.com/in/ananya-rao"
-                      defaultValue={editingItem.data?.linkedin || ''}
-                    />
-                  </div>
-                  <div className="field span-2"><label>Research Interests</label><input className="input" name="interests" defaultValue={editingItem.data?.interests || ''} /></div>
-                  <PersonImageUploadField
-                    onUploadingChange={setIsPhotoUploading}
-                    initialUrl={editingItem.data?.image || ''}
-                    name={editingItem.data?.name || 'Researcher'}
-                  />
-                </>
-              )}
-
-              {editingItem.collection === 'publications' && (
-                <>
-                  <div className="field span-2"><label>Publication Title</label><input className="input" name="title" defaultValue={editingItem.data?.title || ''} required /></div>
-                  <div className="field span-2"><label>Authors (comma-separated)</label><input className="input" name="authors" defaultValue={editingItem.data?.authors || ''} required /></div>
-                  <div className="field"><label>Venue (Journal / Conference / Workshop)</label><input className="input" name="venue" defaultValue={editingItem.data?.venue || ''} required /></div>
-                  <div className="field">
-                    <label>Publication Year</label>
-                    <select className="select" name="year" defaultValue={editingItem.data?.year || '2026'} required>
-                      {Array.from({ length: 16 }, (_, i) => String(2027 - i)).map((yr) => (
-                        <option key={yr} value={yr}>{yr}</option>
-                      ))}
-                    </select>
-                  </div>
-                  <div className="field">
-                    <label>Publication Type</label>
-                    <select className="select" name="type" defaultValue={editingItem.data?.type || 'Journal'} required>
-                      <option value="Journal">Journal Article</option>
-                      <option value="Conference">Conference Paper</option>
-                      <option value="Workshop">Workshop Paper</option>
-                      <option value="Book Chapter">Book Chapter</option>
-                      <option value="Preprint">Preprint (arXiv)</option>
-                      <option value="Patent">Patent / Standard</option>
-                    </select>
-                  </div>
-                  <div className="field">
-                    <label>Lab Relevance</label>
-                    <select className="select" name="isLabRelevant" defaultValue={editingItem.data?.isLabRelevant !== false ? 'true' : 'false'}>
-                      <option value="true">✓ Lab Relevant (Public on /publications)</option>
-                      <option value="false">✕ Non-Lab Paper (Internal Archive)</option>
-                    </select>
-                  </div>
-                  <div className="field span-2"><label>DOI URL / Identifier (Optional)</label><input className="input" name="doi" defaultValue={editingItem.data?.doi || ''} placeholder="e.g. 10.1109/TMC.2025.1234567" /></div>
-                </>
-              )}
-
-              {editingItem.collection === 'patents' && <PatentFields item={editingItem.data} />}
-
-              {editingItem.collection === 'gallery' && <GalleryFields item={editingItem.data} onUploadingChange={setIsPhotoUploading} />}
-
-              {editingItem.collection === 'projects' && <ProjectFields item={editingItem.data} people={visiblePeople(data.people)} />}
-
-              {editingItem.collection === 'news' && (
-                <>
-                  <div className="field span-2"><label>News Headline</label><input className="input" name="title" defaultValue={editingItem.data?.title || ''} required /></div>
-                  <div className="field"><label>Publish Date (YYYY-MM-DD)</label><input className="input" name="date" type="date" defaultValue={editingItem.data?.date || new Date().toISOString().slice(0, 10)} required /></div>
-                  <div className="field">
-                    <label>Category</label>
-                    <select className="select" name="category" defaultValue={editingItem.data?.category || 'Lab Update'} required>
-                      <option value="Announcement">Announcement</option>
-                      <option value="Lab Update">Lab Update</option>
-                      <option value="Publication">Publication</option>
-                      <option value="Presentation">Presentation / Talk</option>
-                      <option value="Award">Award & Recognition</option>
-                      <option value="Opportunity">Opportunity / Hiring</option>
-                      <option value="Event">Event / Workshop</option>
-                    </select>
-                  </div>
-                  <div className="field span-2"><label>Summary & Highlights</label><textarea className="textarea" name="summary" defaultValue={editingItem.data?.summary || ''} required /></div>
-                  <div className="field span-2">
-                    <label>Link (optional)</label>
-                    <input
-                      className="input"
-                      name="link"
-                      defaultValue={editingItem.data?.link || ''}
-                      pattern="(/|https?://).*"
-                      title="Start with / for a page on this site, or with https://"
-                      placeholder="/recruitment or https://..."
-                    />
-                  </div>
-                </>
-              )}
-
-              <div className="span-2">
-                <BusyButton type="submit" busy={isPhotoUploading} busyLabel="Waiting for the photo…">
-                  Save Item
-                </BusyButton>
-              </div>
-            </form>
-          </div>
-        </div>
+          </form>
+        </AdminModal>
       )}
 
-      {/* MODAL FOR CURATING LAB PUBLICATIONS PER PERSON */}
       {curatingPerson && (
-        <div
-          className="modal-backdrop"
-          onClick={() => setCuratingPerson(null)}
-          style={{
-            position: 'fixed',
-            top: 0,
-            left: 0,
-            right: 0,
-            bottom: 0,
-            width: '100vw',
-            height: '100vh',
-            zIndex: 99999,
-            background: 'rgba(2, 8, 20, 0.75)',
-            backdropFilter: 'blur(8px)',
-            display: 'grid',
-            placeItems: 'center',
-            padding: '24px'
-          }}
-        >
-          <div
-            className="modal"
-            style={{ maxWidth: '850px', width: '90%', maxHeight: '85vh', overflowY: 'auto' }}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="modal-header">
-              <div>
-                <span className="eyebrow">Publication Relevance Curation</span>
-                <h2 style={{ margin: '0.25rem 0 0 0' }}>{curatingPerson.name}</h2>
-                <p style={{ margin: '0.25rem 0 0 0', opacity: 0.8, fontSize: '0.85rem' }}>
-                  Select which publications authored by {curatingPerson.name} should be published on the main /publications page.
-                </p>
-              </div>
-              <button className="icon-button" onClick={() => setCuratingPerson(null)}>
-                ×
-              </button>
-            </div>
-
-            <div style={{ marginTop: '1rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <button
-                className="button button-small button-outline"
-                disabled={!!syncingPersonId}
-                onClick={() => handleSyncPublications(curatingPerson.id, curatingPerson.scholarUrl, curatingPerson.name)}
-              >
-                {syncingPersonId === curatingPerson.id ? <><Spinner /> Syncing…</> : '🔄 Re-Sync Google Scholar'}
-              </button>
-            </div>
-
-            <div style={{ marginTop: '1.5rem', display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-              {(() => {
-                const lastName = (curatingPerson.name || '').trim().split(/\s+/).pop()?.toLowerCase();
-                const personPubs = (data.publications || []).filter((p) => {
-                  if (p.personId) return p.personId === curatingPerson.id;
-                  return !!(lastName && lastName.length >= 2 && p.authors?.toLowerCase().includes(lastName));
-                });
-
-                if (personPubs.length === 0 && syncingPersonId === curatingPerson.id) {
-                  return <PulseLoader label="Fetching papers from Google Scholar…" />;
-                }
-
-                if (personPubs.length === 0) {
-                  return (
-                    <div className="empty-state" style={{ padding: '2rem 1rem' }}>
-                      No publications stored for this researcher yet. Click "Re-Sync Google Scholar" to fetch their papers.
-                    </div>
-                  );
-                }
-
-                return personPubs.map((pub) => (
-                  <div
-                    key={pub.id}
-                    className="card"
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      gap: '1rem',
-                      padding: '1rem',
-                      borderColor: pub.isLabRelevant ? 'var(--primary)' : 'var(--line)',
-                      background: pub.isLabRelevant ? 'var(--surface-soft)' : 'var(--surface)'
-                    }}
-                  >
-                    <div style={{ flex: 1 }}>
-                      <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '0.25rem' }}>
-                        <span className="tag">{pub.type}</span>
-                        {pub.year && <span className="tag">{pub.year}</span>}
-                      </div>
-                      <strong style={{ fontSize: '1rem', display: 'block', marginBottom: '0.25rem' }}>
-                        {pub.title}
-                      </strong>
-                      <small style={{ color: 'var(--muted)', display: 'block' }}>{pub.authors} · {pub.venue}</small>
-                    </div>
-
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                      <button
-                        className={`button button-small ${pub.isLabRelevant ? 'button-secondary' : 'button-outline'}`}
-                        onClick={() => {
-                          updateItem('publications', pub.id, { isLabRelevant: !pub.isLabRelevant });
-                        }}
-                      >
-                        {pub.isLabRelevant ? '✓ Lab Relevant' : '+ Mark as Lab Relevant'}
-                      </button>
-                    </div>
-                  </div>
-                ));
-              })()}
-            </div>
-          </div>
-        </div>
+        <CuratePapers person={curatingPerson} syncingPersonId={syncingPersonId} onSync={handleSyncPublications} onClose={() => setCuratingPerson(null)} />
       )}
 
-      {/* MODAL FOR REORDERING PEOPLE */}
-      {isReorderingPeople && (
-        <div
-          className="modal-backdrop"
-          onClick={() => setIsReorderingPeople(false)}
-          style={{
-            position: 'fixed',
-            top: 0,
-            left: 0,
-            right: 0,
-            bottom: 0,
-            width: '100vw',
-            height: '100vh',
-            zIndex: 99999,
-            background: 'rgba(2, 8, 20, 0.78)',
-            backdropFilter: 'blur(8px)',
-            display: 'grid',
-            placeItems: 'center',
-            padding: '24px'
-          }}
-        >
-          <div
-            className="modal"
-            style={{ maxWidth: '780px', width: '92%', maxHeight: '85vh', overflowY: 'auto' }}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="modal-header">
-              <div>
-                <span className="eyebrow">Display Ordering</span>
-                <h2 style={{ margin: '0.25rem 0 0 0' }}>Reorder People</h2>
-                <p style={{ margin: '0.25rem 0 0 0', opacity: 0.8, fontSize: '0.85rem' }}>
-                  Drag items or use the arrow buttons to arrange the sequence of researchers on the public People page.
-                </p>
-              </div>
-              <button className="icon-button" onClick={() => setIsReorderingPeople(false)}>
-                ×
-              </button>
-            </div>
-
-            <div style={{ marginTop: '1.25rem', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-              {(data.people || []).map((person, index) => {
-                const isFirst = index === 0;
-                const isLast = index === (data.people || []).length - 1;
-                const isDragging = draggedPersonIndex === index;
-
-                return (
-                  <div
-                    key={person.id}
-                    draggable
-                    onDragStart={() => setDraggedPersonIndex(index)}
-                    onDragOver={(e) => {
-                      e.preventDefault();
-                      e.dataTransfer.dropEffect = 'move';
-                    }}
-                    onDrop={(e) => {
-                      e.preventDefault();
-                      if (draggedPersonIndex === null || draggedPersonIndex === index) return;
-                      const list = [...(data.people || [])];
-                      const [dragged] = list.splice(draggedPersonIndex, 1);
-                      list.splice(index, 0, dragged);
-                      reorderItems('people', list);
-                      setDraggedPersonIndex(null);
-                    }}
-                    className="card"
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '0.85rem',
-                      padding: '0.65rem 0.95rem',
-                      cursor: 'grab',
-                      transition: 'all 0.15s ease',
-                      opacity: isDragging ? 0.45 : 1,
-                      border: isDragging ? '1px dashed var(--primary)' : '1px solid var(--line)',
-                      background: 'var(--surface)'
-                    }}
-                  >
-                    <span
-                      style={{
-                        color: 'var(--muted)',
-                        fontSize: '1.2rem',
-                        cursor: 'grab',
-                        userSelect: 'none',
-                        lineHeight: 1
-                      }}
-                      title="Drag to reorder"
-                    >
-                      ⠿
-                    </span>
-                    <span
-                      style={{
-                        fontWeight: 800,
-                        fontSize: '0.85rem',
-                        color: 'var(--primary)',
-                        minWidth: '28px',
-                        textAlign: 'center'
-                      }}
-                    >
-                      #{index + 1}
-                    </span>
-                    <div
-                      className="table-user-avatar"
-                      style={{
-                        width: '38px',
-                        height: '38px',
-                        borderRadius: '10px',
-                        overflow: 'hidden',
-                        padding: 0,
-                        background: 'var(--surface-soft)',
-                        flexShrink: 0
-                      }}
-                    >
-                      {person.image ? (
-                        <img
-                          src={person.image}
-                          alt={person.name}
-                          style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-                        />
-                      ) : (
-                        person.name.slice(0, 2).toUpperCase()
-                      )}
-                    </div>
-                    <div style={{ flex: 1, minWidth: 0 }}>
-                      <strong style={{ fontSize: '0.92rem', display: 'block', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                        {person.name}
-                      </strong>
-                      <div style={{ display: 'flex', gap: '0.35rem', alignItems: 'center', marginTop: '2px' }}>
-                        <span className="tag" style={{ fontSize: '0.68rem', padding: '2px 6px' }}>{person.group}</span>
-                        <small style={{ color: 'var(--muted)', fontSize: '0.74rem' }}>· {person.role}</small>
-                      </div>
-                    </div>
-
-                    <div style={{ display: 'flex', gap: '4px', alignItems: 'center', flexShrink: 0 }}>
-                      <button
-                        type="button"
-                        className="button button-small button-outline"
-                        title="Move to Top"
-                        disabled={isFirst}
-                        onClick={() => {
-                          const list = [...(data.people || [])];
-                          const [item] = list.splice(index, 1);
-                          list.unshift(item);
-                          reorderItems('people', list);
-                        }}
-                        style={{ fontSize: '0.7rem', padding: '3px 7px', opacity: isFirst ? 0.3 : 1 }}
-                      >
-                        Top
-                      </button>
-                      <button
-                        type="button"
-                        className="button button-small button-outline"
-                        title="Move Up"
-                        disabled={isFirst}
-                        onClick={() => moveItem('people', person.id, 'up')}
-                        style={{ fontSize: '0.75rem', padding: '3px 8px', opacity: isFirst ? 0.3 : 1 }}
-                      >
-                        ▲
-                      </button>
-                      <button
-                        type="button"
-                        className="button button-small button-outline"
-                        title="Move Down"
-                        disabled={isLast}
-                        onClick={() => moveItem('people', person.id, 'down')}
-                        style={{ fontSize: '0.75rem', padding: '3px 8px', opacity: isLast ? 0.3 : 1 }}
-                      >
-                        ▼
-                      </button>
-                      <button
-                        type="button"
-                        className="button button-small button-outline"
-                        title="Move to Bottom"
-                        disabled={isLast}
-                        onClick={() => {
-                          const list = [...(data.people || [])];
-                          const [item] = list.splice(index, 1);
-                          list.push(item);
-                          reorderItems('people', list);
-                        }}
-                        style={{ fontSize: '0.7rem', padding: '3px 7px', opacity: isLast ? 0.3 : 1 }}
-                      >
-                        Bottom
-                      </button>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-
-            <div style={{ marginTop: '1.5rem', display: 'flex', justifyContent: 'flex-end', gap: '0.75rem' }}>
-              <button className="button" onClick={() => setIsReorderingPeople(false)}>
-                Done
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-    </div>
+      {isReorderingPeople && <ReorderPeople onClose={() => setIsReorderingPeople(false)} />}
+    </>
   );
 }

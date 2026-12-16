@@ -5,12 +5,11 @@ import { Spinner } from '@/components/Loading';
 
 interface PersonImageUploadFieldProps {
   initialUrl?: string;
-  name?: string;
   /** Told when an upload starts and ends, so the form is not saved without the new photo. */
   onUploadingChange?: (uploading: boolean) => void;
 }
 
-export function PersonImageUploadField({ initialUrl = '', name = 'Researcher', onUploadingChange }: PersonImageUploadFieldProps) {
+export function PersonImageUploadField({ initialUrl = '', onUploadingChange }: PersonImageUploadFieldProps) {
   const [imageUrl, setImageUrl] = useState<string>(initialUrl);
   const [previewUrl, setPreviewUrl] = useState<string>(initialUrl);
   const [isUploading, setIsUploading] = useState<boolean>(false);
@@ -62,154 +61,62 @@ export function PersonImageUploadField({ initialUrl = '', name = 'Researcher', o
   };
 
   return (
-    <div className="field span-2" style={{ marginTop: '0.25rem' }}>
-      <label style={{ display: 'block', fontWeight: 650, marginBottom: '0.4rem' }}>
-        Profile Photo
-      </label>
-
-      {/* Hidden input to ensure FormData picks up the image URL on form submit */}
+    <div className="field span-2">
+      <span className="field-name">Profile Photo</span>
+      {/* Puts the photo's address into the submitted form. */}
       <input type="hidden" name="image" value={imageUrl} />
 
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: '130px 1fr',
-          gap: '1.25rem',
-          alignItems: 'center',
-          background: 'var(--surface-soft, rgba(255, 255, 255, 0.03))',
-          padding: '1rem',
-          borderRadius: '12px',
-          border: '1px solid var(--line)'
-        }}
-      >
-        {/* Preview Frame */}
-        <div
-          style={{
-            width: '130px',
-            height: '130px',
-            borderRadius: '16px',
-            position: 'relative',
-            overflow: 'hidden',
-            display: 'grid',
-            placeItems: 'center',
-            background: 'var(--surface-soft)',
-            border: '2px solid var(--line)',
-            boxShadow: '0 4px 14px rgba(0,0,0,0.2)'
-          }}
-        >
-          {previewUrl ? (
-            <img
-              src={previewUrl}
-              alt="Preview"
-              style={{
-                width: '100%',
-                height: '100%',
-                objectFit: 'cover',
-                objectPosition: 'center top'
-              }}
-            />
-          ) : (
-            <div style={{ textAlign: 'center', color: 'var(--muted)', fontSize: '0.78rem', padding: '0.5rem' }}>
-              <div style={{ fontSize: '1.75rem', marginBottom: '0.25rem' }}>👤</div>
-              No Photo
-            </div>
-          )}
-
+      <div className="photo-field">
+        <div className="photo-preview">
+          {previewUrl ? <img src={previewUrl} alt="Preview" /> : <span>No photo yet</span>}
           {isUploading && (
-            <div
-              style={{
-                position: 'absolute',
-                inset: 0,
-                background: 'rgba(0,0,0,0.7)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: '8px',
-                color: '#fff',
-                fontSize: '0.75rem',
-                fontWeight: 600
-              }}
-            >
+            <div className="photo-uploading">
               <Spinner />
               Uploading…
             </div>
           )}
         </div>
 
-        {/* Upload Controls */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
-          <div style={{ display: 'flex', gap: '0.6rem', alignItems: 'center', flexWrap: 'wrap' }}>
-            <label
-              className="button button-small"
-              style={{
-                cursor: isUploading ? 'not-allowed' : 'pointer',
-                opacity: isUploading ? 0.7 : 1,
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '0.4rem',
-                margin: 0
-              }}
-            >
-              📁 {imageUrl ? 'Change Photo' : 'Upload Photo'}
+        <div className="photo-controls">
+          <div className="photo-buttons">
+            <label className="button button-small" aria-disabled={isUploading}>
+              {imageUrl ? 'Change photo' : 'Choose a photo'}
               <input
+                className="visually-hidden"
                 type="file"
                 accept="image/jpeg,image/png,image/webp,image/gif,image/avif"
                 onChange={handleFileSelect}
                 disabled={isUploading}
-                style={{ display: 'none' }}
               />
             </label>
-
             {imageUrl && (
-              <button
-                type="button"
-                className="button button-small button-outline"
-                onClick={handleRemovePhoto}
-                disabled={isUploading}
-                style={{ color: '#ef4444', borderColor: 'rgba(239, 68, 68, 0.4)' }}
-              >
-                ✕ Remove
+              <button type="button" className="button button-small button-outline" onClick={handleRemovePhoto} disabled={isUploading}>
+                Remove
               </button>
             )}
-
-            <button
-              type="button"
-              className="button button-small button-outline"
-              onClick={() => setShowManualUrl(!showManualUrl)}
-              style={{ fontSize: '0.75rem' }}
-            >
-              {showManualUrl ? 'Hide URL' : '🔗 Direct URL'}
+            <button type="button" className="button button-small button-outline" aria-expanded={showManualUrl} onClick={() => setShowManualUrl(!showManualUrl)}>
+              Use a web address
             </button>
           </div>
 
-          {/* Status / feedback message */}
           {statusMessage && (
-            <div
-              role="status"
-              style={{
-                fontSize: '0.78rem',
-                color: statusMessage.startsWith('✓') ? '#10b981' : statusMessage.includes('failed') ? '#ef4444' : 'var(--primary)'
-              }}
-            >
+            <small role="status" className={statusMessage.startsWith('✓') ? 'photo-saved' : statusMessage.includes('failed') ? 'field-error' : ''}>
               {statusMessage}
-            </div>
+            </small>
           )}
 
-          {/* Manual URL fallback */}
           {showManualUrl && (
-            <div style={{ marginTop: '0.25rem' }}>
-              <input
-                className="input"
-                type="url"
-                placeholder="https://... (or image URL)"
-                value={imageUrl}
-                onChange={(e) => {
-                  setImageUrl(e.target.value);
-                  setPreviewUrl(e.target.value);
-                }}
-                style={{ fontSize: '0.8rem', padding: '0.4rem 0.6rem' }}
-              />
-            </div>
+            <input
+              className="input"
+              type="url"
+              aria-label="Web address of the photo"
+              placeholder="https://example.com/photo.jpg"
+              value={imageUrl}
+              onChange={(e) => {
+                setImageUrl(e.target.value);
+                setPreviewUrl(e.target.value);
+              }}
+            />
           )}
         </div>
       </div>

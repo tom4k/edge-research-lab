@@ -50,20 +50,20 @@ export function DesignationFields({ item }: { item?: Partial<Person> }) {
 export function PatentFields({ item }: { item?: Partial<Patent> }) {
   return (
     <>
-      <div className="field span-2"><label>Patent Title</label><input className="input" name="title" defaultValue={item?.title || ''} required /></div>
-      <div className="field span-2"><label>Inventors (comma-separated)</label><input className="input" name="inventors" defaultValue={item?.inventors || ''} required /></div>
-      <div className="field"><label>Patent Number</label><input className="input" name="patentNumber" defaultValue={item?.patentNumber || ''} placeholder="e.g. US 11,842,109 B2" required /></div>
-      <div className="field">
-        <label>Patent Status</label>
+      <label className="field span-2"><span>Patent Title</span><input className="input" name="title" defaultValue={item?.title || ''} required /></label>
+      <label className="field span-2"><span>Inventors (comma-separated)</span><input className="input" name="inventors" defaultValue={item?.inventors || ''} required /></label>
+      <label className="field"><span>Patent Number</span><input className="input" name="patentNumber" defaultValue={item?.patentNumber || ''} placeholder="e.g. US 11,842,109 B2" required /></label>
+      <label className="field">
+        <span>Patent Status</span>
         <select className="select" name="status" defaultValue={item?.status || 'Granted'} required>
           <option value="Granted">Granted</option>
           <option value="Published">Published</option>
           <option value="Filed">Filed</option>
           <option value="Pending">Pending</option>
         </select>
-      </div>
-      <div className="field">
-        <label>Jurisdiction / Patent Office</label>
+      </label>
+      <label className="field">
+        <span>Jurisdiction / Patent Office</span>
         <select className="select" name="jurisdiction" defaultValue={item?.jurisdiction || 'United States Patent and Trademark Office (USPTO)'} required>
           <option value="United States Patent and Trademark Office (USPTO)">United States Patent and Trademark Office (USPTO)</option>
           <option value="Indian Patent Office (IPO)">Indian Patent Office (IPO)</option>
@@ -73,17 +73,17 @@ export function PatentFields({ item }: { item?: Partial<Patent> }) {
           <option value="China National Intellectual Property Administration (CNIPA)">China National Intellectual Property Administration (CNIPA)</option>
           <option value="International / Other">International / Other</option>
         </select>
-      </div>
-      <div className="field">
-        <label>Filing / Grant Year</label>
+      </label>
+      <label className="field">
+        <span>Filing / Grant Year</span>
         <select className="select" name="year" defaultValue={item?.year || '2026'} required>
           {Array.from({ length: 15 }, (_, i) => String(2027 - i)).map((yr) => (
             <option key={yr} value={yr}>{yr}</option>
           ))}
         </select>
-      </div>
-      <div className="field span-2"><label>Summary / Abstract</label><textarea className="textarea" name="summary" defaultValue={item?.summary || ''} /></div>
-      <div className="field span-2"><label>Patent Official URL (Optional)</label><input className="input" name="url" type="url" defaultValue={item?.url || ''} placeholder="https://patents.google.com/patent/..." /></div>
+      </label>
+      <label className="field span-2"><span>Summary / Abstract</span><textarea className="textarea" name="summary" defaultValue={item?.summary || ''} /></label>
+      <label className="field span-2"><span>Patent Official URL (Optional)</span><input className="input" name="url" type="url" defaultValue={item?.url || ''} placeholder="https://patents.google.com/patent/..." /></label>
     </>
   );
 }
@@ -96,8 +96,8 @@ export function GalleryFields({ item, onUploadingChange }: { item?: Partial<Gall
         initialUrl={item?.imageUrl || ''}
         name="imageUrl"
       />
-      <div className="field span-2">
-        <label>Caption / Description (Optional)</label>
+      <label className="field span-2">
+        <span>Caption / Description (Optional)</span>
         <textarea
           className="textarea"
           name="caption"
@@ -105,9 +105,9 @@ export function GalleryFields({ item, onUploadingChange }: { item?: Partial<Gall
           placeholder="Caption or description for this photo..."
           rows={3}
         />
-      </div>
-      <div className="field span-2">
-        <label>Date (Optional)</label>
+      </label>
+      <label className="field span-2">
+        <span>Date (Optional)</span>
         <input
           className="input"
           name="date"
@@ -115,7 +115,7 @@ export function GalleryFields({ item, onUploadingChange }: { item?: Partial<Gall
           defaultValue={item?.date || ''}
           placeholder="e.g. 2026-10-09 or October 2026"
         />
-      </div>
+      </label>
     </>
   );
 }
@@ -123,18 +123,18 @@ export function GalleryFields({ item, onUploadingChange }: { item?: Partial<Gall
 export function ProjectFields({ item, people }: { item?: Partial<Project>; people: Person[] }) {
   return (
     <>
-      <div className="field span-2"><label>Project Title</label><input className="input" name="title" defaultValue={item?.title || ''} required /></div>
-      <div className="field span-2"><label>Summary</label><textarea className="textarea" name="summary" defaultValue={item?.summary || ''} required /></div>
-      <div className="field">
-        <label>Project Status</label>
+      <label className="field span-2"><span>Project Title</span><input className="input" name="title" defaultValue={item?.title || ''} required /></label>
+      <label className="field span-2"><span>Summary</span><textarea className="textarea" name="summary" defaultValue={item?.summary || ''} required /></label>
+      <label className="field">
+        <span>Project Status</span>
         <select className="select" name="status" defaultValue={item?.status || 'Ongoing'} required>
           <option value="Ongoing">Ongoing</option>
           <option value="Completed">Completed</option>
           <option value="Planned">Planned</option>
         </select>
-      </div>
-      <div className="field">
-        <label>Lead Investigator</label>
+      </label>
+      <label className="field">
+        <span>Lead Investigator</span>
         {people && people.length > 0 ? (
           <select
             className="select"
@@ -168,25 +168,25 @@ export function ProjectFields({ item, people }: { item?: Partial<Project>; peopl
             required
           />
         )}
-      </div>
-      <div className="field"><label>Funding Body / Grant</label><input className="input" name="funding" defaultValue={item?.funding || ''} /></div>
-      <div className="field">
-        <label>Start Year</label>
+      </label>
+      <label className="field"><span>Funding Body / Grant</span><input className="input" name="funding" defaultValue={item?.funding || ''} /></label>
+      <label className="field">
+        <span>Start Year</span>
         <select className="select" name="start" defaultValue={item?.start || '2025'} required>
           {Array.from({ length: 15 }, (_, i) => String(2027 - i)).map((yr) => (
             <option key={yr} value={yr}>{yr}</option>
           ))}
         </select>
-      </div>
-      <div className="field">
-        <label>End Year (or Expected)</label>
+      </label>
+      <label className="field">
+        <span>End Year (or Expected)</span>
         <select className="select" name="end" defaultValue={item?.end || '2027'} required>
           {Array.from({ length: 15 }, (_, i) => String(2030 - i)).map((yr) => (
             <option key={yr} value={yr}>{yr}</option>
           ))}
         </select>
-      </div>
-      <div className="field span-2"><label>Tags (comma-separated)</label><input className="input" name="tags" defaultValue={(item?.tags || []).join(', ')} /></div>
+      </label>
+      <label className="field span-2"><span>Tags (comma-separated)</span><input className="input" name="tags" defaultValue={(item?.tags || []).join(', ')} /></label>
     </>
   );
 }
