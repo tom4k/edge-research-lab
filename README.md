@@ -93,6 +93,7 @@ The console saves the whole site content at once. `lab_collections` holds a `con
 - `STORAGE_DIR`: absolute path of the folder for uploaded files, outside the app. `public/` holds site images, `private/` holds applicants' documents.
 - `SITE_URL`: public address of the site, used in the links of emails. Password reset needs it, except on Vercel, where the deployment's own address is used.
 - `SMTP_USER`, `SMTP_PASSWORD`: mailbox that sends welcome and password reset emails (see below).
+- `CRON_SECRET`: at least 32 random characters, only on the institute server. It lets the daily job there email Lab Members who have no profile (see `deploy/README.md`).
 
 ## Password Reset Email
 
