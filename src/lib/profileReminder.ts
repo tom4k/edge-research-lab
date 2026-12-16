@@ -35,8 +35,8 @@ export async function sendProfileReminders(): Promise<{ sent: number; failed: nu
             ? `Please sign in with this email address, ${member.email}, and complete your profile:\n${signInLink}\n\n` +
               `Have these ready: your photo, your Google Scholar link, your LinkedIn link and your research interests.\n\n` +
               `If you have not chosen a password yet, or have forgotten it, choose "Forgot password?" on the sign-in page.\n\n`
-            : // Their earlier profile was deleted, and only a Super Admin can link another one.
-              `You cannot create it yourself. Please ask a Super Admin of the lab website to link a profile to your login.\n\n`) +
+            : // Their earlier profile was deleted, and only an admin can link another one.
+              `You cannot create it yourself. Please contact the Lab Admin to link a profile to your login.\n\n`) +
           `You will get this reminder once a day until your profile is set up.\n\n` +
           `PULSE Lab\n`
       );
