@@ -2,6 +2,8 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import { useToast } from '@/context/ToastContext';
+import { AdminIcon } from '@/components/AdminIcon';
+import { AdminHeading } from '@/components/AdminShell';
 import { BusyButton, PulseLoader, Spinner } from '@/components/Loading';
 import { ApplicationDocuments } from '@/components/ApplicationDocuments';
 import {
@@ -13,7 +15,7 @@ import {
   countByPost,
   filterApplications
 } from '@/lib/applicationFilters';
-import { APPLICATION_STATUSES, DOCUMENT_FIELDS, MAX_NOTIFY_EMAILS, RecruitmentSettings } from '@/lib/recruitment';
+import { APPLICATION_STATUSES, DOCUMENT_FIELDS, MAX_NOTIFY_EMAILS, RecruitmentSettings, formatClosingDate, isPastClosingDate } from '@/lib/recruitment';
 
 interface Loaded {
   settings: RecruitmentSettings;
@@ -44,6 +46,8 @@ export function RecruitmentAdmin() {
   const [openId, setOpenId] = useState<string | null>(null);
   // Which change is being saved: 'settings', or an action and an application's ID.
   const [busy, setBusy] = useState<string | null>(null);
+  // On a phone the filters are folded away until asked for.
+  const [showFilters, setShowFilters] = useState(false);
   const [reviewId, setReviewId] = useState<string | null>(null);
 
   const load = useCallback(
@@ -97,6 +101,7 @@ export function RecruitmentAdmin() {
 
   const applications = loaded?.applications ?? [];
   const visible = filterApplications(applications, filters);
+  const foldedFilters = [...FILTER_CHOICES.map(({ key }) => filters[key]), filters.from, filters.to].filter(Boolean).length;
   const isFiltered = Object.values(filters).some(Boolean);
   const setFilter = (key: keyof ApplicationFilters, value: string) => setFilters((prev) => ({ ...prev, [key]: value }));
 
@@ -111,17 +116,13 @@ export function RecruitmentAdmin() {
 
   return (
     <div>
-      <div className="admin-topbar">
-        <div>
-          <span className="eyebrow">JRF / SRF</span>
-          <h1>Recruitment</h1>
-        </div>
+      <AdminHeading eyebrow="JRF / SRF" title="Recruitment">
         {visible.length > 0 && (
           <button className="button button-outline" onClick={downloadCsv}>
-            Download {isFiltered ? 'these' : 'all'} as CSV
+            <AdminIcon name="down" /> Download {isFiltered ? 'these' : 'all'} as CSV
           </button>
         )}
-      </div>
+      </AdminHeading>
 
       {!loaded && (
         <div className="empty-state">
@@ -137,61 +138,76 @@ export function RecruitmentAdmin() {
             </div>
           )}
 
-          <form className="admin-panel admin-form" onSubmit={saveSettings}>
-            <div className="field">
-              <label htmlFor="recruitment-accepting">Applications</label>
-              <select
-                className="select"
-                id="recruitment-accepting"
-                name="accepting"
-                defaultValue={loaded.settings.acceptingApplications ? 'yes' : 'no'}
-              >
-                <option value="yes">Open until the closing date</option>
-                <option value="no">Closed</option>
-              </select>
-            </div>
-            <div className="field">
-              <label htmlFor="recruitment-closes">Last date to apply (end of day, Indian time)</label>
-              <input
-                className="input"
-                id="recruitment-closes"
-                name="closesOn"
-                type="date"
-                defaultValue={loaded.settings.closesOn}
-                required
-              />
-            </div>
-            <div className="field span-2">
-              <label htmlFor="recruitment-notice">Notice at the top of the page (optional)</label>
-              <textarea
-                className="textarea"
-                id="recruitment-notice"
-                name="notice"
-                maxLength={1000}
-                defaultValue={loaded.settings.notice}
-                placeholder="e.g. The last date to apply has been extended."
-              />
-            </div>
-            <div className="field span-2">
-              <label htmlFor="recruitment-notify">Email these addresses about each new application (optional)</label>
-              <input
-                className="input"
-                id="recruitment-notify"
-                name="notifyEmails"
-                defaultValue={loaded.settings.notifyEmails}
-                placeholder="e.g. name@iiitkottayam.ac.in, another@iiitkottayam.ac.in"
-                aria-describedby="recruitment-notify-hint"
-              />
-              <small id="recruitment-notify-hint">
-                Separate up to {MAX_NOTIFY_EMAILS} addresses with commas. The email gives the post and application ID only.
-              </small>
-            </div>
-            <div className="span-2">
-              <BusyButton type="submit" busy={busy === 'settings'} busyLabel="Saving…" disabled={!!busy}>
-                Save
-              </BusyButton>
-            </div>
-          </form>
+          <details className="admin-panel admin-fold">
+            <summary>
+              <AdminIcon name="settings" />
+              <span>
+                <strong>Application settings</strong>
+                <small>
+                  {loaded.settings.acceptingApplications && !isPastClosingDate(loaded.settings.closesOn)
+                    ? `Open until ${formatClosingDate(loaded.settings.closesOn)}`
+                    : 'Closed'}
+                </small>
+              </span>
+            </summary>
+            <form className="admin-form" onSubmit={saveSettings}>
+              <div className="field">
+                <label htmlFor="recruitment-accepting">Applications</label>
+                <select
+                  className="select"
+                  id="recruitment-accepting"
+                  name="accepting"
+                  defaultValue={loaded.settings.acceptingApplications ? 'yes' : 'no'}
+                >
+                  <option value="yes">Open until the closing date</option>
+                  <option value="no">Closed</option>
+                </select>
+              </div>
+              <div className="field">
+                <label htmlFor="recruitment-closes">Last date to apply (end of day, Indian time)</label>
+                <input
+                  className="input"
+                  id="recruitment-closes"
+                  name="closesOn"
+                  type="date"
+                  defaultValue={loaded.settings.closesOn}
+                  required
+                />
+              </div>
+              <div className="field span-2">
+                <label htmlFor="recruitment-notice">Notice at the top of the page (optional)</label>
+                <textarea
+                  className="textarea"
+                  id="recruitment-notice"
+                  name="notice"
+                  maxLength={1000}
+                  defaultValue={loaded.settings.notice}
+                  placeholder="e.g. The last date to apply has been extended."
+                />
+              </div>
+              <div className="field span-2">
+                <label htmlFor="recruitment-notify">Email these addresses about each new application (optional)</label>
+                <input
+                  className="input"
+                  id="recruitment-notify"
+                  name="notifyEmails"
+                  inputMode="email"
+                  autoCapitalize="none"
+                  defaultValue={loaded.settings.notifyEmails}
+                  placeholder="e.g. name@iiitkottayam.ac.in, another@iiitkottayam.ac.in"
+                  aria-describedby="recruitment-notify-hint"
+                />
+                <small id="recruitment-notify-hint">
+                  Separate up to {MAX_NOTIFY_EMAILS} addresses with commas. The email gives the post and application ID only.
+                </small>
+              </div>
+              <div className="form-actions">
+                <BusyButton type="submit" busy={busy === 'settings'} busyLabel="Saving…" disabled={!!busy}>
+                  Save
+                </BusyButton>
+              </div>
+            </form>
+          </details>
 
           <div className="admin-table-wrapper">
             <div className="application-filters" role="search" aria-label="Filter applications">
@@ -207,18 +223,26 @@ export function RecruitmentAdmin() {
                   </button>
                 ))}
               </div>
-              <div className="application-filter-fields">
-                <div className="field">
-                  <label htmlFor="filter-search">Search</label>
-                  <input
-                    className="input"
-                    id="filter-search"
-                    type="search"
-                    placeholder="Name, phone or ID"
-                    value={filters.search}
-                    onChange={(e) => setFilter('search', e.target.value)}
-                  />
-                </div>
+              <div className="application-search">
+                <input
+                  className="input"
+                  type="search"
+                  aria-label="Search applications"
+                  placeholder="Name, phone or ID"
+                  value={filters.search}
+                  onChange={(e) => setFilter('search', e.target.value)}
+                />
+                <button
+                  type="button"
+                  className="button button-outline filter-toggle"
+                  aria-expanded={showFilters}
+                  aria-controls="application-filter-fields"
+                  onClick={() => setShowFilters(!showFilters)}
+                >
+                  <AdminIcon name="filter" /> Filters{foldedFilters > 0 && ` (${foldedFilters})`}
+                </button>
+              </div>
+              <div id="application-filter-fields" className={`application-filter-fields ${showFilters ? 'open' : ''}`}>
                 {FILTER_CHOICES.map(({ key, label, options }) => (
                   <div className="field" key={key}>
                     <label htmlFor={`filter-${key}`}>{label}</label>
@@ -261,7 +285,7 @@ export function RecruitmentAdmin() {
             {visible.length === 0 ? (
               <div className="empty-state">{isFiltered ? 'No applications match these filters.' : 'No applications yet.'}</div>
             ) : (
-              <table className="admin-table">
+              <table className="admin-table applications-table">
                 <thead>
                   <tr>
                     <th>Applicant</th>
@@ -277,20 +301,14 @@ export function RecruitmentAdmin() {
                       <tr>
                         <td>
                           <strong>{a.name}</strong>
-                          <br />
                           <small>{a.id}</small>
                           {a.verifiedAt && (
-                            <>
-                              <br />
-                              <span className="tag">✓ Documents verified</span>
-                            </>
+                            <div className="tag-row"><span className="tag tag-success">✓ Documents verified</span></div>
                           )}
                         </td>
-                        <td>{a.post}</td>
-                        <td>
-                          {formatTime(a.createdAt)}
-                        </td>
-                        <td>
+                        <td className="quiet-cell" data-label="Post">{a.post}</td>
+                        <td className="quiet-cell" data-label="Submitted">{formatTime(a.createdAt)}</td>
+                        <td className="status-cell" data-label="Status">
                           <select
                             className="select"
                             aria-label={`Status of ${a.name}`}
@@ -313,30 +331,33 @@ export function RecruitmentAdmin() {
                             </small>
                           )}
                         </td>
-                        <td>
+                        <td className="actions-cell">
                           <div className="row-actions">
-                            <button onClick={() => setReviewId(a.id)}>Review PDF</button>
-                            <button aria-expanded={openId === a.id} onClick={() => setOpenId(openId === a.id ? null : a.id)}>
-                              {openId === a.id ? 'Hide' : 'View'}
+                            <button aria-label={`Review the documents of ${a.name}`} onClick={() => setReviewId(a.id)}>
+                              <AdminIcon name="publications" size={16} /> Review PDF
+                            </button>
+                            <button aria-label={`Details of ${a.name}`} aria-expanded={openId === a.id} onClick={() => setOpenId(openId === a.id ? null : a.id)}>
+                              <AdminIcon name={openId === a.id ? 'hide' : 'show'} size={16} /> {openId === a.id ? 'Hide' : 'Details'}
                             </button>
                             <BusyButton
                               className="button-danger"
                               busy={busy === `delete ${a.id}`}
                               busyLabel="Deleting…"
                               disabled={!!busy}
+                              aria-label={`Delete the application of ${a.name}`}
                               onClick={() => remove(a)}
                             >
-                              Delete
+                              <AdminIcon name="delete" size={16} /> Delete
                             </BusyButton>
                           </div>
                         </td>
                       </tr>
                       {openId === a.id && (
-                        <tr>
+                        <tr className="detail-row">
                           <td colSpan={5}>
                             <dl className="recruitment-facts">
                               <div><dt>Email</dt><dd><a href={`mailto:${a.email}`}>{a.email}</a></dd></div>
-                              <div><dt>Phone</dt><dd>{a.phone}</dd></div>
+                              <div><dt>Phone</dt><dd><a href={`tel:${a.phone.replace(/\s/g, '')}`}>{a.phone}</a></dd></div>
                               <div><dt>Qualification</dt><dd>{a.qualification}, {a.branch}</dd></div>
                               <div><dt>Marks / CGPA</dt><dd>{a.marks}</dd></div>
                               <div><dt>Qualifying exam</dt><dd>{a.exam}: {a.examDetails}</dd></div>
@@ -370,7 +391,8 @@ export function RecruitmentAdmin() {
       {reviewed && (
         <ApplicationDocuments
           key={reviewed.id}
-          title={`${reviewed.name} · ${reviewed.post} · ${reviewed.id}`}
+          title={reviewed.name}
+          note={`${reviewed.post}, ${reviewed.id}`}
           fileName={`${reviewed.id}.pdf`}
           documents={DOCUMENT_FIELDS.filter((f) => reviewed.documents.includes(f.key)).map((f) => ({
             label: f.label,

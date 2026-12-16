@@ -1,14 +1,15 @@
 'use client';
 
-import React, { useState } from 'react';
-import Link from 'next/link';
+import React, { useEffect, useState } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import { useData } from '@/context/DataContext';
 import { useToast } from '@/context/ToastContext';
+import { AdminIcon, AdminIconName } from '@/components/AdminIcon';
+import { AdminModal } from '@/components/AdminModal';
+import { AdminHeading, AdminShell, useSection } from '@/components/AdminShell';
 import { BusyButton, PulseLoader } from '@/components/Loading';
 import { DesignationFields, GalleryFields, PatentFields, ProjectFields, readItemForm } from '@/components/ItemFields';
 import { PersonImageUploadField } from '@/components/PersonImageUploadField';
-import { ROLE_LABELS } from '@/lib/roles';
 import { GalleryItem, Patent, Person, Project, Publication } from '@/lib/types';
 
 const SECTIONS = {
@@ -19,6 +20,14 @@ const SECTIONS = {
   gallery: 'Gallery'
 };
 type Section = keyof typeof SECTIONS;
+const SECTION_KEYS = Object.keys(SECTIONS) as Section[];
+const SECTION_ICONS: Record<Section, AdminIconName> = {
+  profile: 'people',
+  publications: 'publications',
+  projects: 'projects',
+  patents: 'patents',
+  gallery: 'gallery'
+};
 
 const ADD_LABELS = { projects: 'Project', patents: 'Patent', gallery: 'Photo' };
 type AddableSection = keyof typeof ADD_LABELS;
@@ -43,12 +52,15 @@ export function MemberDashboard() {
   const { user, logout, refreshUser } = useAuth();
   const { data, reloadContent } = useData();
   const { toast } = useToast();
-  const [section, setSection] = useState<Section>('profile');
+  const [section, openSection] = useSection(SECTION_KEYS, 'profile');
   // The form that is open: a new item, or one of the member's own.
   const [form, setForm] = useState<{ item?: OwnItem } | null>(null);
   // The action under way: 'profile', 'item', 'sync', 'logout', or the ID of the item being changed.
   const [busy, setBusy] = useState<string | null>(null);
   const [isPhotoUploading, setIsPhotoUploading] = useState(false);
+
+  // The Back button can change the section while a form is open.
+  useEffect(() => setForm(null), [section]);
 
   const person = data.people.find((p) => p.id === user?.personId);
 
@@ -113,7 +125,7 @@ export function MemberDashboard() {
       <div className="field"><label htmlFor="my-name">Full Name</label><input className="input" id="my-name" name="name" defaultValue={person?.name ?? user.name} required /></div>
       <div className="field"><label htmlFor="my-email">Email Address</label><input className="input" id="my-email" name="email" type="email" defaultValue={person?.email ?? user.email} required /></div>
       {person ? (
-        <p className="span-2" style={{ margin: 0, color: 'var(--muted)' }}>
+        <p className="note span-2">
           {person.role}, {person.group}. Ask an admin to change your designation or group.
           {person.hidden && ' An admin has hidden your profile from the website for now. You can still edit it here.'}
         </p>
@@ -129,8 +141,8 @@ export function MemberDashboard() {
         <input className="input" id="my-linkedin" name="linkedin" placeholder="https://www.linkedin.com/in/..." defaultValue={person?.linkedin} required />
       </div>
       <div className="field span-2"><label htmlFor="my-interests">Research Interests</label><input className="input" id="my-interests" name="interests" defaultValue={person?.interests} required /></div>
-      <PersonImageUploadField onUploadingChange={setIsPhotoUploading} initialUrl={person?.image} name={person?.name ?? user.name} />
-      <div className="span-2">
+      <PersonImageUploadField onUploadingChange={setIsPhotoUploading} initialUrl={person?.image} />
+      <div className="form-actions">
         <BusyButton
           type="submit"
           busy={isPhotoUploading || busy === 'profile'}
@@ -143,48 +155,23 @@ export function MemberDashboard() {
   );
 
   return (
-    <div className="page admin-shell">
-      <aside className="admin-sidebar">
-        <Link href="/" style={{ textDecoration: 'none', display: 'block', marginBottom: '16px' }} title="Visit Website">
-          <img src="/brand/word-reverse.svg" alt="PULSE" style={{ width: '150px', display: 'block' }} />
-        </Link>
-        <div className="admin-user-profile">
-          <strong>{user.name}</strong>
-          <span className={`role-badge ${user.role}`}>{ROLE_LABELS[user.role]}</span>
-        </div>
-        <nav className="admin-nav">
-          {person &&
-            (Object.keys(SECTIONS) as Section[]).map((key) => (
-              <button key={key} className={section === key ? 'active' : ''} onClick={() => setSection(key)}>
-                {SECTIONS[key]}
-              </button>
-            ))}
-          <BusyButton
-            className=""
-            busy={busy === 'logout'}
-            busyLabel="Signing out…"
-            onClick={async () => {
-              setBusy('logout');
-              await logout();
-              setBusy(null);
-            }}
-            style={{ marginTop: '16px', color: 'var(--danger)' }}
-          >
-            Sign out
-          </BusyButton>
-        </nav>
-      </aside>
-
-      <section className="admin-content">
+    <>
+      <AdminShell
+        user={user}
+        groups={[{ items: person ? SECTION_KEYS.map((key) => ({ key, label: SECTIONS[key], icon: SECTION_ICONS[key] })) : [] }]}
+        section={section}
+        onSelect={openSection}
+        isSigningOut={busy === 'logout'}
+        onSignOut={async () => {
+          setBusy('logout');
+          await logout();
+          setBusy(null);
+        }}
+      >
         {!person && user.canCreateProfile ? (
           <>
-            <div className="admin-topbar">
-              <div>
-                <span className="eyebrow">Lab Member</span>
-                <h1>Create your profile</h1>
-              </div>
-            </div>
-            <p style={{ margin: '0 0 20px', color: 'var(--muted)' }}>
+            <AdminHeading eyebrow="Lab Member" title="Create your profile" />
+            <p className="admin-intro">
               Every field and your photo are required. You appear on the People page once you save.
             </p>
             {profileForm}
@@ -196,14 +183,10 @@ export function MemberDashboard() {
           </div>
         ) : (
           <>
-            <div className="admin-topbar">
-              <div>
-                <span className="eyebrow">Lab Member</span>
-                <h1>{SECTIONS[section]}</h1>
-              </div>
+            <AdminHeading eyebrow="Lab Member" title={SECTIONS[section]}>
               {canAdd(section) && (
                 <button className="button" onClick={() => setForm({})}>
-                  + Add {ADD_LABELS[section]}
+                  <AdminIcon name="add" /> Add {ADD_LABELS[section]}
                 </button>
               )}
               {section === 'publications' && (
@@ -213,44 +196,42 @@ export function MemberDashboard() {
                   disabled={!person.scholarUrl}
                   onClick={() => run('sync', 'Publications synced from Google Scholar', () => send('/api/publications/fetch', 'POST', {}))}
                 >
-                  Sync from Google Scholar
+                  <AdminIcon name="sync" /> Sync from Google Scholar
                 </BusyButton>
               )}
-            </div>
+            </AdminHeading>
 
             {section === 'profile' && profileForm}
             {section === 'publications' && <MyPublications person={person} busy={busy} onToggle={setLabRelevant} />}
             {canAdd(section) && <MyItems section={section} person={person} busy={busy} onEdit={(item) => setForm({ item })} onDelete={deleteItem} />}
           </>
         )}
-      </section>
+      </AdminShell>
 
       {form && person && canAdd(section) && (
-        <div className="modal-backdrop" onClick={() => setForm(null)}>
-          <div className="modal" onClick={(e) => e.stopPropagation()}>
-            <div className="modal-header">
-              <h2>{form.item ? 'Edit' : 'Add'} {ADD_LABELS[section]}</h2>
-              <button className="icon-button" aria-label="Close" onClick={() => setForm(null)}>×</button>
+        <AdminModal
+          title={`${form.item ? 'Edit' : 'Add'} ${ADD_LABELS[section]}`}
+          note="This appears on the website as soon as you save."
+          isForm
+          onClose={() => setForm(null)}
+        >
+          <form className="admin-form" onSubmit={saveItem}>
+            {section === 'projects' && <ProjectFields item={form.item ?? { lead: person.name }} people={data.people} />}
+            {section === 'patents' && <PatentFields item={form.item ?? { inventors: person.name }} />}
+            {section === 'gallery' && <GalleryFields item={form.item} onUploadingChange={setIsPhotoUploading} />}
+            <div className="modal-actions">
+              <BusyButton
+                type="submit"
+                busy={isPhotoUploading || busy === 'item'}
+                busyLabel={isPhotoUploading ? 'Waiting for the photo…' : 'Saving…'}
+              >
+                Save {ADD_LABELS[section]}
+              </BusyButton>
             </div>
-            <p style={{ color: 'var(--muted)' }}>This appears on the website as soon as you save.</p>
-            <form className="admin-form" style={{ marginTop: '20px' }} onSubmit={saveItem}>
-              {section === 'projects' && <ProjectFields item={form.item ?? { lead: person.name }} people={data.people} />}
-              {section === 'patents' && <PatentFields item={form.item ?? { inventors: person.name }} />}
-              {section === 'gallery' && <GalleryFields item={form.item} onUploadingChange={setIsPhotoUploading} />}
-              <div className="span-2">
-                <BusyButton
-                  type="submit"
-                  busy={isPhotoUploading || busy === 'item'}
-                  busyLabel={isPhotoUploading ? 'Waiting for the photo…' : 'Saving…'}
-                >
-                  Save {ADD_LABELS[section]}
-                </BusyButton>
-              </div>
-            </form>
-          </div>
-        </div>
+          </form>
+        </AdminModal>
       )}
-    </div>
+    </>
   );
 }
 
@@ -263,7 +244,7 @@ function MyPublications({ person, busy, onToggle }: { person: Person; busy: stri
   if (busy === 'sync' && mine.length === 0) return <PulseLoader label="Fetching papers from Google Scholar…" />;
   return (
     <>
-      <p style={{ margin: '0 0 20px', color: 'var(--muted)' }}>
+      <p className="admin-intro">
         {person.scholarUrl
           ? 'Papers come from your Google Scholar profile. Mark the ones that are lab relevant to show them on the Publications page.'
           : 'Add your Google Scholar profile under My Profile to sync your papers.'}
@@ -277,11 +258,11 @@ function MyPublications({ person, busy, onToggle }: { person: Person; busy: stri
             <tbody>
               {mine.map((pub) => (
                 <tr key={pub.id}>
-                  <td><strong style={{ display: 'block' }}>{pub.title}</strong><small style={{ color: 'var(--muted)' }}>{pub.authors}</small></td>
-                  <td>{[pub.venue, !pub.venue.includes(pub.year) && pub.year].filter(Boolean).join(', ')}</td>
+                  <td><strong>{pub.title}</strong><small>{pub.authors}</small></td>
+                  <td className="quiet-cell" data-label="Venue">{[pub.venue, !pub.venue.includes(pub.year) && pub.year].filter(Boolean).join(', ')}</td>
                   <td>
                     <BusyButton
-                      className={`button button-small ${pub.isLabRelevant ? 'button-secondary' : 'button-outline'}`}
+                      className={`relevance-toggle ${pub.isLabRelevant ? 'on' : ''}`}
                       busy={busy === pub.id}
                       busyLabel="Saving…"
                       disabled={!!busy}
@@ -289,7 +270,8 @@ function MyPublications({ person, busy, onToggle }: { person: Person; busy: stri
                       aria-label={`Lab relevant: ${pub.title}`}
                       onClick={() => onToggle(pub)}
                     >
-                      {pub.isLabRelevant ? '✓ Lab relevant' : '+ Mark relevant'}
+                      <AdminIcon name={pub.isLabRelevant ? 'check' : 'add'} size={16} />
+                      {pub.isLabRelevant ? 'Lab relevant' : 'Mark relevant'}
                     </BusyButton>
                   </td>
                 </tr>
@@ -321,9 +303,9 @@ function MyItems({ section, person, busy, onEdit, onDelete }: MyItemsProps) {
 
   const actions = (item: OwnItem, title: string) => (
     <div className="row-actions">
-      <button disabled={!!busy} aria-label={`Edit ${title}`} onClick={() => onEdit(item)}>✏️ Edit</button>
+      <button disabled={!!busy} aria-label={`Edit ${title}`} onClick={() => onEdit(item)}><AdminIcon name="edit" size={16} /> Edit</button>
       <BusyButton className="button-danger" busy={busy === item.id} busyLabel="Deleting…" disabled={!!busy} aria-label={`Delete ${title}`} onClick={() => onDelete(item.id, title)}>
-        🗑️ Delete
+        <AdminIcon name="delete" size={16} /> Delete
       </BusyButton>
     </div>
   );
@@ -332,11 +314,11 @@ function MyItems({ section, person, busy, onEdit, onDelete }: MyItemsProps) {
     const photos = (data.gallery ?? []).filter((photo) => photo.personId === person.id);
     if (photos.length === 0) return <div className="empty-state">You have not added any photos yet.</div>;
     return (
-      <div className="grid grid-3">
+      <div className="admin-photos">
         {photos.map((photo) => (
-          <figure key={photo.id} className="card" style={{ margin: 0 }}>
-            <img src={photo.imageUrl} alt={photo.caption || 'Gallery photo'} style={{ width: '100%', aspectRatio: '16 / 10', objectFit: 'cover', borderRadius: '8px' }} />
-            <figcaption style={{ margin: '8px 0 12px' }}>{[photo.caption, photo.date].filter(Boolean).join(', ') || 'No caption'}</figcaption>
+          <figure key={photo.id}>
+            <img src={photo.imageUrl} alt={photo.caption || 'Gallery photo'} />
+            <figcaption>{[photo.caption, photo.date].filter(Boolean).join(', ') || 'No caption'}</figcaption>
             {actions(photo, photo.caption || 'this photo')}
           </figure>
         ))}
@@ -361,10 +343,10 @@ function MyItems({ section, person, busy, onEdit, onDelete }: MyItemsProps) {
         <tbody>
           {rows.map(({ item, detail, years }) => (
             <tr key={item.id}>
-              <td><strong style={{ display: 'block' }}>{item.title}</strong><small style={{ color: 'var(--muted)' }}>{detail}</small></td>
-              <td>{item.status}</td>
-              <td>{years}</td>
-              <td>{item.personId === person.id ? actions(item as OwnItem, item.title) : <small style={{ color: 'var(--muted)' }}>Added by someone else</small>}</td>
+              <td><strong>{item.title}</strong><small>{detail}</small></td>
+              <td className="quiet-cell" data-label="Status">{item.status}</td>
+              <td className="quiet-cell" data-label={section === 'projects' ? 'Years' : 'Year'}>{years}</td>
+              <td className="actions-cell">{item.personId === person.id ? actions(item as OwnItem, item.title) : <small>Added by someone else</small>}</td>
             </tr>
           ))}
         </tbody>
