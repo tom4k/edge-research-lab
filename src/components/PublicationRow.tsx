@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { Publication } from '@/lib/types';
+import { LinkIcon } from '@/components/LinkIcon';
 import { useToast } from '@/context/ToastContext';
 
 export function PublicationRow({ pub, showYear = false }: { pub: Publication; showYear?: boolean }) {
@@ -26,8 +27,8 @@ export function PublicationRow({ pub, showYear = false }: { pub: Publication; sh
       </h3>
       <p>{[pub.authors, venue, pub.type, showYear && !venue.includes(pub.year) && pub.year].filter(Boolean).join('. ')}</p>
       <div className="row-actions-inline">
-        {doiUrl && <a className="link" href={doiUrl} target="_blank" rel="noopener noreferrer" aria-label={`DOI for ${pub.title}`}>DOI</a>}
-        <button type="button" className="text-button link" onClick={copyCitation} aria-label={`Copy citation for ${pub.title}`}>Copy citation</button>
+        {doiUrl && <a className="icon-link" href={doiUrl} target="_blank" rel="noopener noreferrer" aria-label={`DOI for ${pub.title}`}><LinkIcon name="doi" />DOI</a>}
+        <button type="button" className="icon-link" onClick={copyCitation} aria-label={`Copy citation for ${pub.title}`}><LinkIcon name="copy" />Copy citation</button>
       </div>
     </li>
   );
