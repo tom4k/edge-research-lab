@@ -234,8 +234,7 @@ a.orbit-label:hover strong { text-decoration: underline; text-underline-offset: 
 .year-group { display: flex; flex-wrap: wrap; gap: 8px 48px; padding-bottom: 40px; }
 .year-group > h2 { flex: 0 0 140px; margin: 0; padding-top: 12px; font-size: 32px; line-height: 1.25; }
 .year-group > .rows { flex: 1 1 320px; min-width: 0; }
-.row-actions-inline { display: flex; flex-wrap: wrap; gap: 0 20px; margin-top: 2px; }
-.row-actions-inline .link, .row-actions-inline button { font-size: 15px; line-height: 44px; }
+.row-actions-inline { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 
 /* Projects */
 .timeline { position: relative; display: flex; flex-direction: column; gap: 12px; padding: 40px 0 16px; }
@@ -264,7 +263,7 @@ a.orbit-label:hover strong { text-decoration: underline; text-underline-offset: 
 .people-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr)); gap: 40px 28px; }
 .people-brief { grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); }
 .people-lead { grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr)); }
-.people-lead .person { display: grid; grid-template-columns: minmax(120px, 220px) minmax(0, 1fr); grid-template-rows: auto 1fr; gap: 0 24px; }
+.people-lead .person { display: grid; grid-template-columns: minmax(120px, 220px) minmax(230px, 1fr); grid-template-rows: auto 1fr; gap: 0 24px; }
 .people-lead .person .portrait { margin: 0; grid-row: 1 / 3; }
 .people-lead .person-links { grid-column: 2; align-content: start; }
 .person { border-top: 2px solid var(--emblem); padding-top: 20px; min-width: 0; scroll-margin-top: 24px; }
@@ -274,11 +273,12 @@ a.orbit-label:hover strong { text-decoration: underline; text-underline-offset: 
 .person p { margin: 2px 0 0; }
 .person .interests { margin-top: 8px; font-size: 16px; line-height: 1.5; color: var(--muted); }
 .person-links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
-.person-link { display: inline-flex; align-items: center; gap: 7px; min-height: 40px; padding: 0 12px 0 10px; border: 1.5px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--text); font-size: 15px; font-weight: 600; line-height: 1.2; white-space: nowrap; }
-.person-link svg { flex: none; fill: none; stroke: var(--primary); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-.person-link:hover { border-color: var(--accent); background: var(--surface-soft); }
-.person-link:hover svg { stroke: var(--accent-ink); }
-@media (pointer: coarse) { .person-link { min-height: 44px; } }
+/* Narrow enough for Email and Publications to share a line on the narrowest (230px) person card. */
+.icon-link { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 9px; border: 1.5px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--text); font-size: 15px; font-weight: 600; line-height: 1.2; white-space: nowrap; }
+.icon-link svg { flex: none; fill: none; stroke: var(--primary); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.icon-link:hover { border-color: var(--accent); background: var(--surface-soft); }
+.icon-link:hover svg { stroke: var(--accent-ink); }
+@media (pointer: coarse) { .icon-link { min-height: 44px; } }
 .people-group { margin: 0 0 24px; font-size: 28px; line-height: 1.2; }
 .people-grid + .people-group { margin-top: 56px; }
 .callout { display: flex; flex-wrap: wrap; gap: 20px 48px; align-items: center; justify-content: space-between; background: var(--surface); border-radius: var(--radius); padding: clamp(24px, 3vw, 40px); }
@@ -732,7 +732,7 @@ input:focus-visible + .slider { outline: 2px solid var(--primary); outline-offse
   .people-grid .person { display: grid; grid-template-columns: 110px minmax(0, 1fr); grid-template-rows: auto; gap: 0 16px; }
   .people-grid .person .portrait { margin: 0; grid-row: auto; }
   .people-grid .person-links { grid-column: 1 / -1; margin-top: 16px; }
-  .people-grid .person-link { flex: 1 1 40%; justify-content: center; }
+  .people-grid .icon-link { flex: 1 1 36%; justify-content: center; }
 }
 @media (max-width: 1020px) {
   .grid-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
