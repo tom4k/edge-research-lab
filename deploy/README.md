@@ -13,7 +13,12 @@ Everything lives in `~/pulse` and runs as `labuser`, without root:
 - Start everything: `~/pulse/app/deploy/start.sh`
 - Publish new code: `~/pulse/app/deploy/update.sh <branch>`
 - Back up now: `~/pulse/app/deploy/backup.sh`
+- Email the Lab Members without a profile now: `~/pulse/app/deploy/reminders.sh`
 - Status: `~/pulse/env/bin/supervisorctl -c ~/pulse/app/deploy/supervisord.conf status` (with `PULSE_HOME=~/pulse` set)
+
+## Daily profile reminders
+
+At 09:00 every Lab Member whose login has no People profile gets an email, until a profile is linked. It needs `CRON_SECRET` (at least 32 random characters) in `.env`, next to the mail settings. The log is `logs/reminders.log`. Vercel has no schedule, so the test site never sends these on its own.
 
 ## What the container needs from IT
 

@@ -9,5 +9,7 @@ git checkout -q -B "$branch" FETCH_HEAD
 npm ci --no-audit --no-fund
 NEXT_TELEMETRY_DISABLED=1 npm run build
 if supervisorctl -c deploy/supervisord.conf pid >/dev/null 2>&1; then
+  # Starts programs that are new in supervisord.conf.
+  supervisorctl -c deploy/supervisord.conf update
   supervisorctl -c deploy/supervisord.conf restart web
 fi
