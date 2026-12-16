@@ -35,6 +35,6 @@ export async function requireMember(
   if (response) return { response };
   if (user.role !== 'member') return deny('This is for Lab Members.', 403);
   if (user.canCreateProfile) return deny('Create your profile first.', 403);
-  if (!user.personId) return deny('Your login is not linked to a profile yet. Please ask a Super Admin.', 403);
+  if (!user.personId) return deny('Your login is not linked to a profile yet. Please contact the Lab Admin.', 403);
   return { personId: user.personId };
 }

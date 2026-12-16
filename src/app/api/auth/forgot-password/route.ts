@@ -43,7 +43,7 @@ export async function POST(request: Request) {
   if (!isMailConfigured() || !siteUrl) {
     console.error('Password reset needs SMTP_USER, SMTP_PASSWORD and SITE_URL.');
     return NextResponse.json(
-      { error: 'Password reset by email is not set up. Ask a Super Admin to set a new password for you.' },
+      { error: 'Password reset by email is not set up. Contact the Lab Admin to set a new password for you.' },
       { status: 503 }
     );
   }

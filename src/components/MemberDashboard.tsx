@@ -179,7 +179,7 @@ export function MemberDashboard() {
         ) : !person ? (
           <div className="admin-panel">
             <h1>Your login has no profile</h1>
-            <p>Please ask a Super Admin to link your login to your entry on the People page, then sign in again.</p>
+            <p>Please contact the Lab Admin to link your login to your entry on the People page, then sign in again.</p>
           </div>
         ) : (
           <>

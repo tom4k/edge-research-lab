@@ -10,7 +10,7 @@ class NotAllowedError extends Error {}
 function failure(error: unknown) {
   if (error instanceof InvalidInputError) return NextResponse.json({ error: error.message }, { status: 400 });
   if (error instanceof NotAllowedError) {
-    return NextResponse.json({ error: 'You cannot create a profile. Please ask a Super Admin.' }, { status: 403 });
+    return NextResponse.json({ error: 'You cannot create a profile. Please contact the Lab Admin.' }, { status: 403 });
   }
   console.error('Could not save a member profile:', error);
   return NextResponse.json({ error: 'Could not save your profile. Please try again.' }, { status: 500 });
