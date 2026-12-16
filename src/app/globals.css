@@ -167,7 +167,7 @@ main { min-height: 70vh; overflow: clip; }
 /* On a short screen the orbit is small, and second lines would run into the ring. */
 @container (max-width: 700px) { .orbit-label span { display: none; } }
 a.orbit-label:hover strong { text-decoration: underline; text-underline-offset: 4px; }
-.motion-toggle { position: absolute; right: 0; bottom: 0; display: none; align-items: center; gap: 8px; min-height: 44px; padding: 0 12px; border: 0; border-radius: 10px; background: transparent; color: var(--muted); font-size: 14px; }
+.motion-toggle { position: absolute; right: 0; bottom: 0; display: none; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 10px; background: transparent; color: var(--muted); }
 .motion-toggle:hover { color: var(--text); background: var(--surface-soft); }
 .icon { display: block; flex: none; fill: none; stroke: var(--emblem); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .icon .fill { fill: var(--emblem); stroke: none; }
@@ -726,7 +726,7 @@ input:focus-visible + .slider { outline: 2px solid var(--primary); outline-offse
   .brand .brand-orbit { width: 64px; }
   .orbit { width: 136%; justify-self: center; margin: -4% 0 -8%; }
   .orbit .motion-toggle { right: 13%; bottom: 0; }
-  .section-heading .motion-toggle { margin-left: -12px; }
+  .section-heading .motion-toggle { margin-left: -15px; }
   .people-orbit .motion-toggle { position: static; margin: 8px auto 0; }
   .people-orbit { display: grid; }
   .people-grid .person { display: grid; grid-template-columns: 110px minmax(0, 1fr); grid-template-rows: auto; gap: 0 16px; }
