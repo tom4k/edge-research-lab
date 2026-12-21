@@ -1,16 +1,17 @@
-import type { Metadata } from 'next';
 import Link from 'next/link';
 import { PageGuard } from '@/components/PageGuard';
 import { PageHeading } from '@/components/PageHeading';
+import { pageMetadata } from '@/lib/pageMetadata';
 import { ADVERTISEMENT_PDF, APPLICATION_FORM_PDF, formatClosingDate } from '@/lib/recruitment';
 import { getIntake } from '@/lib/recruitmentServer';
 
 export const dynamic = 'force-dynamic';
 
-export const metadata: Metadata = {
-  title: 'JRF / SRF Recruitment – ISRO RESPOND Project | PULSE Lab, IIIT Kottayam',
-  description: 'Applications are invited for one JRF and one SRF position in an ISRO RESPOND funded project at IIIT Kottayam.'
-};
+export const metadata = pageMetadata(
+  '/recruitment',
+  'JRF / SRF Recruitment – ISRO RESPOND Project',
+  'Applications are invited for one JRF and one SRF position in an ISRO RESPOND funded project at IIIT Kottayam.'
+);
 
 export default async function RecruitmentPage() {
   const { state, settings } = await getIntake();

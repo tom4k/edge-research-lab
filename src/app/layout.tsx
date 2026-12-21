@@ -7,14 +7,23 @@ import { DataProvider } from '@/context/DataContext';
 import { SiteHeader } from '@/components/SiteHeader';
 import { NavigationProgress } from '@/components/NavigationProgress';
 import { SiteFooter } from '@/components/SiteFooter';
+import { StructuredData } from '@/components/StructuredData';
 import { getLabData } from '@/lib/getLabData';
 import { DEFAULT_THEME, visitorThemeScript } from '@/lib/theme';
+import { SITE_DESCRIPTION, SITE_NAME, openGraph } from '@/lib/pageMetadata';
+import { SITE_URL } from '@/lib/siteUrl';
 
 export const revalidate = 0;
 
 export const metadata: Metadata = {
-  title: 'PULSE Lab, IIIT Kottayam',
-  description: 'PULSE (Pervasive Ubiquitous Learning Systems for Everyone) is a research lab at IIIT Kottayam.'
+  metadataBase: new URL(SITE_URL),
+  title: { default: SITE_NAME, template: `%s | ${SITE_NAME}` },
+  description: SITE_DESCRIPTION,
+  // The canonical address is set on each page: here, pages without their own would point to the home page.
+  openGraph,
+  twitter: { card: 'summary_large_image' },
+  robots: { index: true, follow: true },
+  verification: { google: process.env.GOOGLE_SITE_VERIFICATION || undefined }
 };
 
 const display = localFont({
@@ -51,6 +60,7 @@ export default async function RootLayout({
     >
       <head>
         <script dangerouslySetInnerHTML={{ __html: visitorThemeScript }} />
+        <StructuredData />
       </head>
       <body>
         <a className="skip-link" href="#main-content">
