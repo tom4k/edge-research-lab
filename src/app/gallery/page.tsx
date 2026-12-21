@@ -91,7 +91,7 @@ export default function GalleryPage() {
                   onClick={() => openLightbox(index)}
                   aria-label={`View larger: ${item.title || 'photo'}`}
                 >
-                  <LoadingImage src={item.imageUrl} alt="" className="gallery-thumb-img" loading="lazy" />
+                  <LoadingImage src={item.imageUrl} alt={item.caption || item.title || 'Gallery photo'} className="gallery-thumb-img" loading="lazy" />
                 </button>
               ))}
             </div>

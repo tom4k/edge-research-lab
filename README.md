@@ -91,9 +91,10 @@ The console saves the whole site content at once. `lab_collections` holds a `con
 - `DATABASE_URL`: PostgreSQL connection string.
 - `JWT_SECRET`: private key that signs admin sessions, at least 32 characters. Generate one with `openssl rand -base64 48`. Sign-in is disabled when it is missing.
 - `STORAGE_DIR`: absolute path of the folder for uploaded files, outside the app. `public/` holds site images, `private/` holds applicants' documents.
-- `SITE_URL`: public address of the site, used in the links of emails. Password reset needs it, except on Vercel, where the deployment's own address is used.
+- `SITE_URL`: public address of the site, used in the links of emails. Password reset needs it, except on Vercel, where the deployment's own address is used. It is also the address that search engines are told to list. Without it, and always on Vercel, that is `https://pulselab.iiitkottayam.ac.in`.
 - `SMTP_USER`, `SMTP_PASSWORD`: mailbox that sends welcome and password reset emails (see below).
 - `CRON_SECRET`: at least 32 random characters, only on the institute server. It lets the daily job there email Lab Members who have no profile (see `deploy/README.md`).
+- `GOOGLE_SITE_VERIFICATION`: optional, the code from Google Search Console's "HTML tag" method (only the `content` value).
 
 ## Password Reset Email
 
@@ -117,6 +118,12 @@ Setup, in this order:
 2. On the institute server, set `STORAGE_DIR` (see above). On Vercel, connect a **private** Blob store with `vercel storage connect <store> --prefix RECRUITMENT_BLOB`. The form stays closed without one of them.
 3. Set `SMTP_USER` and `SMTP_PASSWORD` (see Password Reset Email). Applicants verify their email address with a code, so the form also stays closed without them.
 4. Optional: enter addresses to email about each new application under **Recruitment** in the console. The email contains no applicant details.
+
+## Search Engines
+
+`/robots.txt` and `/sitemap.xml` are generated. The sitemap lists the pages switched on in **Page Activation**. Titles and descriptions are in each page's `layout.tsx`, or in `page.tsx` for the home and recruitment pages. A new public page needs `pageMetadata` from `src/lib/pageMetadata.ts`.
+
+Vercel hosts the test copy, so everything there is marked `noindex`.
 
 ## Deployment
 

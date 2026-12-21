@@ -10,7 +10,7 @@ import { usesLocalFiles } from '@/lib/storage';
 export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
-  title: 'Apply online – JRF / SRF Recruitment | PULSE Lab, IIIT Kottayam',
+  title: 'Apply online – JRF / SRF Recruitment',
   robots: { index: false }
 };
 
