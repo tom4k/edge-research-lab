@@ -7,13 +7,13 @@ import { ApiError, callApplicantApi } from '@/lib/applicantApi';
 import {
   APPLICATION_FORM_PDF,
   ApplicantView,
-  DOCUMENT_FIELDS,
   EXAMS,
   POSTS,
   QUALIFICATIONS,
   SavedFile,
   checkFile,
   contentTypesFor,
+  documentsFor,
   findTooLong,
   formatHint,
   readDetails,
@@ -73,6 +73,7 @@ export function RecruitmentForm({ draft, directUpload, onSignInNeeded, onSubmitt
   const uploaded = useRef(new Map<string, { file: File; pathname: string }>());
 
   const [saved, setSaved] = useState<Record<string, SavedFile>>(draft.files);
+  const [post, setPost] = useState(draft.details.post);
   const [exam, setExam] = useState(draft.details.exam);
   const [errors, setErrors] = useState<Errors>({});
   const [progress, setProgress] = useState('');
@@ -96,7 +97,7 @@ export function RecruitmentForm({ draft, directUpload, onSignInNeeded, onSubmitt
   const readForm = (form: HTMLFormElement) => {
     const data = new FormData(form);
     const details = readDetails({ ...Object.fromEntries(data), email: draft.email });
-    const files = DOCUMENT_FIELDS.map((field) => {
+    const files = documentsFor(details.post).map((field) => {
       const value = data.get(field.key);
       return { field, file: value instanceof File && value.size > 0 ? value : null };
     });
@@ -274,9 +275,9 @@ export function RecruitmentForm({ draft, directUpload, onSignInNeeded, onSubmitt
           </div>
           <div className="field">
             {label('post', 'Post applied for')}
-            <select className="select" {...text('post')}>
+            <select className="select" {...control('post')} value={post} onChange={(e) => setPost(e.target.value)}>
               <option value="">Select</option>
-              {POSTS.map((post) => <option key={post}>{post}</option>)}
+              {POSTS.map((name) => <option key={name}>{name}</option>)}
             </select>
             {error('post')}
           </div>
@@ -331,7 +332,7 @@ export function RecruitmentForm({ draft, directUpload, onSignInNeeded, onSubmitt
       <fieldset disabled={!!progress}>
         <legend>3. Documents</legend>
         <div className="admin-form">
-          {DOCUMENT_FIELDS.map((field) => (
+          {documentsFor(post).map((field) => (
             <div className="field" key={field.key}>
               {label(field.key, field.label, field.required)}
               {saved[field.key] && (
