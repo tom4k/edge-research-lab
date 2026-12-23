@@ -100,7 +100,7 @@ export default async function RecruitmentPage() {
           <div className="section-heading"><h2>How to apply</h2></div>
           <ol>
             <li>Download the <a href={APPLICATION_FORM_PDF} target="_blank">application form</a>, fill it in completely and sign it.</li>
-            <li>Keep scanned copies (PDF) of your CV, certificates, GATE/NET score card and other supporting documents (age proof, awards, experience certificates for SRF) ready.</li>
+            <li>Keep scanned copies (PDF) of your CV, certificates, GATE/NET score card (for JRF) or JRF experience certificate (for SRF), and other supporting documents (age proof, awards) ready.</li>
             <li>Choose <strong>Apply online</strong>, verify your email ID with the code we send you, and fill in the form. You can save it and continue later with the same email ID.</li>
             <li>Submit your application <strong>online only</strong>, <strong>on or before {closingDate}</strong>, clearly stating the post applied for (SRF or JRF). After you submit, the application cannot be changed. Applications sent by email or post will not be considered.</li>
           </ol>

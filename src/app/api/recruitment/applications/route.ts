@@ -4,9 +4,9 @@ import { Prisma } from '@prisma/client';
 import { findSubmitted, getApplicantEmail, getFiles, loadApplicantView, sendReceipt } from '@/lib/applicant';
 import { prisma } from '@/lib/prisma';
 import { requireAdmin } from '@/lib/requireAdmin';
-import { DOCUMENT_FIELDS, readDetails, validateDetails } from '@/lib/recruitment';
+import { documentsFor, readDetails, validateDetails } from '@/lib/recruitment';
 import { getIntake, getRecruitmentSettings, notifyLab } from '@/lib/recruitmentServer';
-import { isStorageReady } from '@/lib/storage';
+import { deletePrivateFile, isStorageReady } from '@/lib/storage';
 
 export const dynamic = 'force-dynamic';
 
@@ -40,9 +40,15 @@ export async function POST(request: Request) {
     const details = readDetails({ ...(draft.details as Record<string, unknown>), email });
     const problem = Object.values(validateDetails(details))[0];
     if (problem) return reject(problem);
-    const files = getFiles(draft);
-    const missing = DOCUMENT_FIELDS.find((field) => field.required && !files[field.key]);
+    const saved = getFiles(draft);
+    const fields = documentsFor(details.post);
+    const missing = fields.find((field) => field.required && !saved[field.key]);
     if (missing) return reject(`Please upload this document: ${missing.label}.`);
+
+    // A document saved before the applicant changed the post is no longer shown to them, so it is not submitted.
+    const asked = new Set(fields.map((field) => field.key));
+    const files = Object.fromEntries(Object.entries(saved).filter(([key]) => asked.has(key)));
+    const unused = Object.entries(saved).filter(([key]) => !asked.has(key)).map(([, file]) => file.pathname);
 
     const { examOther, exam, ...rest } = details;
     const id = createReference(details.post);
@@ -66,6 +72,11 @@ export async function POST(request: Request) {
 
     after(() => sendReceipt(submitted));
     after(() => notifyLab(id, details.post));
+    after(async () => {
+      for (const pathname of unused) {
+        await deletePrivateFile(pathname).catch((error) => console.error('Unused document was not deleted:', error));
+      }
+    });
     return NextResponse.json(await loadApplicantView(email));
   } catch (error) {
     console.error('Application could not be submitted:', error instanceof Error ? error.name : 'unknown error');

@@ -7,15 +7,16 @@ import { ApiError, callApplicantApi } from '@/lib/applicantApi';
 import {
   APPLICATION_FORM_PDF,
   ApplicantView,
-  DOCUMENT_FIELDS,
   EXAMS,
   POSTS,
   QUALIFICATIONS,
   SavedFile,
   checkFile,
   contentTypesFor,
+  documentsFor,
   findTooLong,
   formatHint,
+  isExamRequired,
   readDetails,
   validateDetails
 } from '@/lib/recruitment';
@@ -73,6 +74,7 @@ export function RecruitmentForm({ draft, directUpload, onSignInNeeded, onSubmitt
   const uploaded = useRef(new Map<string, { file: File; pathname: string }>());
 
   const [saved, setSaved] = useState<Record<string, SavedFile>>(draft.files);
+  const [post, setPost] = useState(draft.details.post);
   const [exam, setExam] = useState(draft.details.exam);
   const [errors, setErrors] = useState<Errors>({});
   const [progress, setProgress] = useState('');
@@ -96,7 +98,7 @@ export function RecruitmentForm({ draft, directUpload, onSignInNeeded, onSubmitt
   const readForm = (form: HTMLFormElement) => {
     const data = new FormData(form);
     const details = readDetails({ ...Object.fromEntries(data), email: draft.email });
-    const files = DOCUMENT_FIELDS.map((field) => {
+    const files = documentsFor(details.post).map((field) => {
       const value = data.get(field.key);
       return { field, file: value instanceof File && value.size > 0 ? value : null };
     });
@@ -115,7 +117,12 @@ export function RecruitmentForm({ draft, directUpload, onSignInNeeded, onSubmitt
   const handleChange = (e: React.ChangeEvent<HTMLFormElement>) => {
     const name = (e.target as unknown as HTMLInputElement).name;
     const { found } = readForm(e.currentTarget);
-    setErrors((prev) => ({ ...prev, [name]: found[name] }));
+    setErrors((prev) => {
+      const next = { ...prev, [name]: found[name] };
+      // Another post asks for other fields, so problems that no longer apply are cleared.
+      if (name === 'post') for (const key of Object.keys(next)) if (!found[key]) delete next[key];
+      return next;
+    });
     markChanged();
   };
 
@@ -228,6 +235,7 @@ export function RecruitmentForm({ draft, directUpload, onSignInNeeded, onSubmitt
     markChanged();
   };
 
+  const examRequired = isExamRequired(post);
   const control = (name: string, required = true) => ({
     id: `apply-${name}`,
     name,
@@ -235,7 +243,7 @@ export function RecruitmentForm({ draft, directUpload, onSignInNeeded, onSubmitt
     'aria-invalid': !!errors[name],
     'aria-describedby': errors[name] ? `apply-${name}-error` : undefined
   });
-  const text = (name: keyof typeof draft.details) => ({ ...control(name), defaultValue: draft.details[name] });
+  const text = (name: keyof typeof draft.details, required = true) => ({ ...control(name, required), defaultValue: draft.details[name] });
   const error = (name: string) =>
     errors[name] && (
       <span className="field-error" id={`apply-${name}-error`}>
@@ -274,9 +282,9 @@ export function RecruitmentForm({ draft, directUpload, onSignInNeeded, onSubmitt
           </div>
           <div className="field">
             {label('post', 'Post applied for')}
-            <select className="select" {...text('post')}>
+            <select className="select" {...control('post')} value={post} onChange={(e) => setPost(e.target.value)}>
               <option value="">Select</option>
-              {POSTS.map((post) => <option key={post}>{post}</option>)}
+              {POSTS.map((name) => <option key={name}>{name}</option>)}
             </select>
             {error('post')}
           </div>
@@ -306,8 +314,8 @@ export function RecruitmentForm({ draft, directUpload, onSignInNeeded, onSubmitt
             {error('marks')}
           </div>
           <div className="field">
-            {label('exam', 'GATE / NET / other qualifying exam')}
-            <select className="select" {...control('exam')} value={exam} onChange={(e) => setExam(e.target.value)}>
+            {label('exam', 'GATE / NET / other qualifying exam', examRequired)}
+            <select className="select" {...control('exam', examRequired)} value={exam} onChange={(e) => setExam(e.target.value)}>
               <option value="">Select</option>
               {EXAMS.map((name) => <option key={name}>{name}</option>)}
             </select>
@@ -321,8 +329,8 @@ export function RecruitmentForm({ draft, directUpload, onSignInNeeded, onSubmitt
             </div>
           )}
           <div className="field">
-            {label('examDetails', 'Exam year, score / rank')}
-            <input className="input" placeholder="e.g. GATE 2026, Score 612, AIR 1450" {...text('examDetails')} />
+            {label('examDetails', 'Exam year, score / rank', examRequired)}
+            <input className="input" placeholder="e.g. GATE 2026, Score 612, AIR 1450" {...text('examDetails', examRequired)} />
             {error('examDetails')}
           </div>
         </div>
@@ -331,7 +339,7 @@ export function RecruitmentForm({ draft, directUpload, onSignInNeeded, onSubmitt
       <fieldset disabled={!!progress}>
         <legend>3. Documents</legend>
         <div className="admin-form">
-          {DOCUMENT_FIELDS.map((field) => (
+          {documentsFor(post).map((field) => (
             <div className="field" key={field.key}>
               {label(field.key, field.label, field.required)}
               {saved[field.key] && (

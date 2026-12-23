@@ -360,7 +360,7 @@ export function RecruitmentAdmin() {
                               <div><dt>Phone</dt><dd><a href={`tel:${a.phone.replace(/\s/g, '')}`}>{a.phone}</a></dd></div>
                               <div><dt>Qualification</dt><dd>{a.qualification}, {a.branch}</dd></div>
                               <div><dt>Marks / CGPA</dt><dd>{a.marks}</dd></div>
-                              <div><dt>Qualifying exam</dt><dd>{a.exam}: {a.examDetails}</dd></div>
+                              <div><dt>Qualifying exam</dt><dd>{[a.exam, a.examDetails].filter(Boolean).join(': ') || 'Not given'}</dd></div>
                               <div>
                                 <dt>Documents</dt>
                                 <dd>
