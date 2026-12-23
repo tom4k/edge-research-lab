@@ -46,6 +46,9 @@ export const DOCUMENT_FIELDS: DocumentField[] = [
 export const documentsFor = (post: string) =>
   DOCUMENT_FIELDS.filter((field) => !field.post || field.post === (post === 'SRF' ? 'SRF' : 'JRF'));
 
+/** SRF applicants qualify by their JRF experience, so they may leave the exam and score empty. */
+export const isExamRequired = (post: string) => post !== 'SRF';
+
 export const contentTypesFor = (field: DocumentField) =>
   field.kind === 'photo' ? ['image/jpeg', 'image/png'] : ['application/pdf'];
 
@@ -111,9 +114,10 @@ export function validateDetails(d: ApplicantDetails): Partial<Record<keyof Appli
   if (!oneOf(QUALIFICATIONS, d.qualification)) errors.qualification = 'Please select your qualification.';
   if (!d.branch) errors.branch = 'Please enter your branch.';
   if (!d.marks) errors.marks = 'Please enter your marks or CGPA.';
-  if (!oneOf(EXAMS, d.exam)) errors.exam = 'Please select the qualifying exam.';
+  const examRequired = isExamRequired(d.post);
+  if (!oneOf(EXAMS, d.exam) && (examRequired || d.exam)) errors.exam = 'Please select the qualifying exam.';
   if (d.exam === 'Other' && !d.examOther) errors.examOther = 'Please enter the name of the exam.';
-  if (!d.examDetails) errors.examDetails = 'Please enter the exam details.';
+  if (!d.examDetails && examRequired) errors.examDetails = 'Please enter the exam details.';
 
   return { ...errors, ...findTooLong(d) };
 }
