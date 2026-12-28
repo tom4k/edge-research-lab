@@ -2,7 +2,9 @@
 
 export const ADVERTISEMENT_PDF = '/recruitment/advertisement-srf-jrf-isro-respond.pdf';
 export const APPLICATION_FORM_PDF = '/recruitment/application-form-srf-jrf-isro-respond.pdf';
+export const EXTENSION_NOTICE_PDF = '/recruitment/notice-last-date-extended.pdf';
 
+// The last date in the advertisement. A later date in the CMS is an extension.
 export const DEFAULT_CLOSES_ON = '2026-12-25';
 
 export const POSTS = ['JRF', 'SRF'] as const;
@@ -146,5 +148,7 @@ export type ApplicantView =
 export function isPastClosingDate(closesOn: string, now = Date.now()): boolean {
   return now > Date.parse(`${closesOn}T23:59:59.999+05:30`);
 }
+
+export const isExtended = (closesOn: string) => closesOn > DEFAULT_CLOSES_ON;
 
 export const formatClosingDate = (closesOn: string) => closesOn.split('-').reverse().join('.');

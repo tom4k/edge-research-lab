@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { HomePage } from '@/components/HomePage';
 import { RecruitmentBar } from '@/components/RecruitmentBar';
 import { openGraph } from '@/lib/pageMetadata';
-import { formatClosingDate } from '@/lib/recruitment';
+import { formatClosingDate, isExtended } from '@/lib/recruitment';
 import { getIntake } from '@/lib/recruitmentServer';
 
 export const dynamic = 'force-dynamic';
@@ -16,7 +16,7 @@ export default async function Page() {
   const { state, settings } = await getIntake();
   return (
     <>
-      {state === 'open' && <RecruitmentBar closingDate={formatClosingDate(settings.closesOn)} />}
+      {state === 'open' && <RecruitmentBar closingDate={formatClosingDate(settings.closesOn)} extended={isExtended(settings.closesOn)} />}
       <HomePage />
     </>
   );

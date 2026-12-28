@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { PageGuard } from '@/components/PageGuard';
 import { PageHeading } from '@/components/PageHeading';
 import { pageMetadata } from '@/lib/pageMetadata';
-import { ADVERTISEMENT_PDF, APPLICATION_FORM_PDF, formatClosingDate } from '@/lib/recruitment';
+import { ADVERTISEMENT_PDF, APPLICATION_FORM_PDF, EXTENSION_NOTICE_PDF, formatClosingDate, isExtended } from '@/lib/recruitment';
 import { getIntake } from '@/lib/recruitmentServer';
 
 export const dynamic = 'force-dynamic';
@@ -16,6 +16,7 @@ export const metadata = pageMetadata(
 export default async function RecruitmentPage() {
   const { state, settings } = await getIntake();
   const closingDate = formatClosingDate(settings.closesOn);
+  const extended = isExtended(settings.closesOn);
 
   return (
     <PageGuard pageKey="recruitment" title="Recruitment">
@@ -23,11 +24,12 @@ export default async function RecruitmentPage() {
         <PageHeading title="JRF / SRF positions">
           <p>ISRO RESPOND funded research project, sponsored by ISRO (Department of Space).</p>
           <p style={{ margin: '12px 0 20px', color: 'var(--text)', fontWeight: 600 }}>
-            {state === 'closed' ? 'Applications are closed.' : `Apply online by ${closingDate}`}
+            {state === 'closed' ? 'Applications are closed.' : extended ? `Last date extended: apply online by ${closingDate}` : `Apply online by ${closingDate}`}
           </p>
           <div className="hero-actions">
             {state === 'open' && <Link className="button" href="/recruitment/apply">Apply online</Link>}
             <a className="button button-secondary" href={ADVERTISEMENT_PDF} target="_blank">Advertisement (PDF)</a>
+            {extended && <a className="button button-secondary" href={EXTENSION_NOTICE_PDF} target="_blank">Extension notice (PDF)</a>}
             <a className="button button-secondary" href={APPLICATION_FORM_PDF} target="_blank">Application form (PDF)</a>
           </div>
         </PageHeading>
