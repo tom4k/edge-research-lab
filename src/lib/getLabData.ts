@@ -153,6 +153,7 @@ export async function getLabData({ includeHidden = false, ownPersonId = '' } = {
         status: proj.status,
         lead: proj.lead,
         funding: proj.funding || '',
+        fundingAmount: proj.fundingAmount || '',
         start: proj.start,
         end: proj.end,
         tags: proj.tags || [],

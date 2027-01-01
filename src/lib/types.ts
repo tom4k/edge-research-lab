@@ -112,6 +112,8 @@ export interface Project {
   status: string;
   lead: string;
   funding: string;
+  /** As typed, with its currency. Empty when not given. */
+  fundingAmount?: string;
   start: string;
   end: string;
   tags: string[];

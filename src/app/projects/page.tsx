@@ -60,7 +60,7 @@ export default function ProjectsPage() {
           <article key={project.id} id={project.id} className="project-detail">
             <div>
               <h2>{project.title}</h2>
-              <p>{project.summary}</p>
+              {project.summary && <p>{project.summary}</p>}
               {project.tags?.length > 0 && <p className="note">{project.tags.join(', ')}</p>}
             </div>
             <dl className="facts">
@@ -68,6 +68,7 @@ export default function ProjectsPage() {
               <dt>Years</dt><dd>{projectYears(project)}</dd>
               {project.lead && <><dt>Led by</dt><dd>{project.lead}</dd></>}
               {project.funding && <><dt>Funding</dt><dd>{project.funding}</dd></>}
+              {project.fundingAmount && <><dt>Amount</dt><dd>{project.fundingAmount}</dd></>}
             </dl>
           </article>
         ))}

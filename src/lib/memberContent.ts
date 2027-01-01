@@ -84,10 +84,11 @@ export function parseProject(input: Input): Omit<Project, 'id'> {
   }
   return {
     title: text(input, 'title', 'Title', 300, true),
-    summary: text(input, 'summary', 'Summary', 5000, true),
+    summary: text(input, 'summary', 'Summary', 5000),
     status: oneOf(input, 'status', 'Status', ['Ongoing', 'Completed', 'Planned']),
     lead: text(input, 'lead', 'Lead investigator', 200, true),
     funding: text(input, 'funding', 'Funding', 300),
+    fundingAmount: text(input, 'fundingAmount', 'Funding amount', 100),
     start: year(input, 'start', 'Start year'),
     end: year(input, 'end', 'End year'),
     tags: tags.map((tag: string) => tag.trim()).filter(Boolean)

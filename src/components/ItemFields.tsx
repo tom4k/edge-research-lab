@@ -124,7 +124,7 @@ export function ProjectFields({ item, people }: { item?: Partial<Project>; peopl
   return (
     <>
       <label className="field span-2"><span>Project Title</span><input className="input" name="title" defaultValue={item?.title || ''} required /></label>
-      <label className="field span-2"><span>Summary</span><textarea className="textarea" name="summary" defaultValue={item?.summary || ''} required /></label>
+      <label className="field span-2"><span>Summary (Optional)</span><textarea className="textarea" name="summary" defaultValue={item?.summary || ''} /></label>
       <label className="field">
         <span>Project Status</span>
         <select className="select" name="status" defaultValue={item?.status || 'Ongoing'} required>
@@ -170,6 +170,7 @@ export function ProjectFields({ item, people }: { item?: Partial<Project>; peopl
         )}
       </label>
       <label className="field"><span>Funding Body / Grant</span><input className="input" name="funding" defaultValue={item?.funding || ''} /></label>
+      <label className="field"><span>Funding Amount (Optional)</span><input className="input" name="fundingAmount" defaultValue={item?.fundingAmount || ''} placeholder="e.g. ₹25,00,000" maxLength={100} /></label>
       <label className="field">
         <span>Start Year</span>
         <select className="select" name="start" defaultValue={item?.start || '2025'} required>
