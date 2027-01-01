@@ -84,6 +84,7 @@ main:has(.recruitment-bar) { --header-height: 144px; }
 .brand-word img { width: 168px; height: auto; }
 .brand .brand-orbit { width: 94px; height: auto; }
 .primary-nav { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0 24px; }
+@media (max-width: 1260px) { .primary-nav { column-gap: 16px; } }
 .primary-nav a { font-size: 16px; line-height: 44px; white-space: nowrap; }
 .primary-nav a:hover { color: var(--primary); }
 .primary-nav a.active { font-weight: 600; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 8px; }
