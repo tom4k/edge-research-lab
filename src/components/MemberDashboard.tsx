@@ -10,6 +10,7 @@ import { AdminHeading, AdminShell, useSection } from '@/components/AdminShell';
 import { BusyButton, PulseLoader } from '@/components/Loading';
 import { DesignationFields, GalleryFields, PatentFields, ProjectFields, readItemForm } from '@/components/ItemFields';
 import { PersonImageUploadField } from '@/components/PersonImageUploadField';
+import { latestFirst } from '@/lib/projects';
 import { GalleryItem, Patent, Person, Project, Publication } from '@/lib/types';
 
 const SECTIONS = {
@@ -328,7 +329,7 @@ function MyItems({ section, person, busy, onEdit, onDelete }: MyItemsProps) {
 
   const rows: { item: Project | Patent; detail: string; years: string }[] =
     section === 'projects'
-      ? data.projects
+      ? latestFirst(data.projects)
           .filter((p) => p.personId === person.id || sameName(p.lead, person.name))
           .map((item) => ({ item, detail: `Led by ${item.lead}`, years: `${item.start}–${item.end}` }))
       : data.patents

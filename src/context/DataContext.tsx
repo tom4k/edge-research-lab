@@ -250,7 +250,9 @@ export const DataProvider: React.FC<{ children: React.ReactNode; initialData?: L
       // The home page news section orders papers and patents by the day they were added.
       const added = collection === 'publications' || collection === 'patents' ? { addedAt: new Date().toISOString().slice(0, 10) } : {};
       const newItem = { ...item, ...added, id } as NonNullable<LabData[K]>[number];
-      const updatedList = [...((data[collection] as any[]) || []), newItem];
+      const current = (data[collection] as any[]) || [];
+      // Projects are listed last added first, as the server returns them.
+      const updatedList = collection === 'projects' ? [newItem, ...current] : [...current, newItem];
       const updatedData = { ...data, [collection]: updatedList };
       persist(updatedData, 'Item added successfully');
     },
