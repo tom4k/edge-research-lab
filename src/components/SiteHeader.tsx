@@ -38,7 +38,7 @@ export const SiteHeader: React.FC = () => {
       </button>
 
       <nav id="primary-nav" className={`primary-nav ${mobileMenuOpen ? 'open' : ''}`} aria-label="Primary navigation">
-        {getNavItems(data.settings.activePages).map((item) => (
+        {[{ href: '/', label: 'Home' }, ...getNavItems(data.settings.activePages)].map((item) => (
           <Link
             key={item.href}
             href={item.href}
