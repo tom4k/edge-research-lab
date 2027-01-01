@@ -195,10 +195,11 @@ export async function POST(request: Request) {
             data: {
               id: proj.id,
               title: proj.title,
-              summary: proj.summary,
+              summary: proj.summary || '',
               status: proj.status || 'Ongoing',
               lead: proj.lead,
               funding: proj.funding || '',
+              fundingAmount: proj.fundingAmount || '',
               start: proj.start,
               end: proj.end,
               tags: proj.tags || [],

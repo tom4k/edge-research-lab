@@ -105,6 +105,8 @@ model Project {
   status    String   @default("Ongoing")
   lead      String
   funding   String?
+  /// As typed, with its currency.
+  fundingAmount String? @map("funding_amount")
   start     String
   end       String
   tags      String[]

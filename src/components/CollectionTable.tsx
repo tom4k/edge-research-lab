@@ -243,7 +243,7 @@ export function CollectionTable({ collection, syncingPersonId, onSync, onCurate,
         )
       },
       { label: 'Lead', cardLabel: 'Lead', className: 'quiet-cell', render: (item) => item.lead },
-      { label: 'Funding', cardLabel: 'Funding', className: 'quiet-cell', render: (item) => item.funding || 'Institutional' },
+      { label: 'Funding', cardLabel: 'Funding', className: 'quiet-cell', render: (item) => [item.funding || 'Institutional', item.fundingAmount].filter(Boolean).join(', ') },
       {
         label: 'Years & Tags',
         cardLabel: 'Years',

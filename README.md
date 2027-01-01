@@ -82,6 +82,10 @@ Members can edit and delete the projects, patents and photos they added, and cho
 
 Run `prisma/sql/20261215_lab_members.sql`, then `prisma/sql/20261215_member_profiles.sql` and `prisma/sql/20261215_hidden_people.sql`, on the database before deploying. Do not go back to code from before this feature while Lab Member logins exist: that code treats them as admins.
 
+## Project Funding Amount
+
+Run `prisma/sql/20270101_project_funding_amount.sql` on the database before deploying. Without that column the whole site falls back to the built-in sample content.
+
 ## Saving Content
 
 The console saves the whole site content at once. `lab_collections` holds a `content_version` that rises with every change, and a save that started from an older version is refused, so nobody overwrites another person's change. Use `writeContent` in `src/lib/contentStore.ts` for every new route that changes content.

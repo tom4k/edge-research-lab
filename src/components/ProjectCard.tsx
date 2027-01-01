@@ -11,7 +11,7 @@ export function ProjectCard({ project }: { project: Project }) {
         <span className="years">{projectYears(project)}</span>
       </div>
       <h3>{project.title}</h3>
-      <p>{project.summary}</p>
+      {project.summary && <p>{project.summary}</p>}
       {project.lead && <p className="lead">Led by {project.lead}</p>}
     </article>
   );
