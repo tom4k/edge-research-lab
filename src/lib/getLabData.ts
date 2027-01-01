@@ -51,7 +51,7 @@ export async function getLabData({ includeHidden = false, ownPersonId = '' } = {
       prisma.researchArea.findMany(),
       prisma.person.findMany({ where: includeHidden ? {} : { OR: [{ hidden: false }, { id: ownPersonId }] } }),
       prisma.publication.findMany(),
-      prisma.project.findMany(),
+      prisma.project.findMany({ orderBy: [{ createdAt: 'desc' }, { id: 'asc' }] }),
       // Without this fallback, a database that lacks the link column would show demo content site-wide.
       prisma.newsItem.findMany().catch(() =>
         prisma.newsItem.findMany({

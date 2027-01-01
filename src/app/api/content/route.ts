@@ -189,8 +189,13 @@ export async function POST(request: Request) {
 
       // 5. Sync Projects
       if (Array.isArray(projects)) {
+        // The list is ordered by when each project was added, last added first, so keep those times.
+        const addedAt = new Map(
+          (await tx.project.findMany({ select: { id: true, createdAt: true } })).map((p) => [p.id, p.createdAt])
+        );
+        const now = Date.now();
         await tx.project.deleteMany({});
-        for (const proj of projects) {
+        for (const [index, proj] of projects.entries()) {
           await tx.project.create({
             data: {
               id: proj.id,
@@ -203,7 +208,8 @@ export async function POST(request: Request) {
               start: proj.start,
               end: proj.end,
               tags: proj.tags || [],
-              personId: proj.personId || null
+              personId: proj.personId || null,
+              createdAt: addedAt.get(proj.id) ?? new Date(now - index)
             }
           });
         }

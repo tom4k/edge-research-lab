@@ -5,6 +5,7 @@ import { useData } from '@/context/DataContext';
 import { PageGuard } from '@/components/PageGuard';
 import { PageHeading } from '@/components/PageHeading';
 import { projectYears } from '@/components/ProjectCard';
+import { latestFirst } from '@/lib/projects';
 import { Project } from '@/lib/types';
 
 const yearOf = (text?: string) => Number(text?.match(/\b\d{4}\b/)?.[0]) || null;
@@ -56,7 +57,7 @@ export default function ProjectsPage() {
       <Timeline projects={data.projects} />
 
       <section className="section section-first">
-        {data.projects.map((project) => (
+        {latestFirst(data.projects).map((project) => (
           <article key={project.id} id={project.id} className="project-detail">
             <div>
               <h2>{project.title}</h2>

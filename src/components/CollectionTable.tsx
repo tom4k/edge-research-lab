@@ -5,6 +5,7 @@ import { AdminIcon } from '@/components/AdminIcon';
 import { Spinner } from '@/components/Loading';
 import { useData } from '@/context/DataContext';
 import { formatLinkedInUrl } from '@/lib/publicationUtils';
+import { latestFirst } from '@/lib/projects';
 import { seedData } from '@/lib/seedData';
 import { LabData, Person } from '@/lib/types';
 
@@ -89,7 +90,7 @@ export function CollectionTable({ collection, syncingPersonId, onSync, onCurate,
   const [limit, setLimit] = useState(PAGE_SIZE);
 
   const filter = FILTERS[collection];
-  const items: any[] = data[collection] || (collection === 'patents' || collection === 'gallery' ? seedData[collection] : []) || [];
+  const items: any[] = (collection === 'projects' ? latestFirst(data.projects) : data[collection]) || (collection === 'patents' || collection === 'gallery' ? seedData[collection] : []) || [];
   const query = search.toLowerCase().trim();
   const found = items.filter(
     (item) =>
